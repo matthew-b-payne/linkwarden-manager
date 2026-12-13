@@ -1,4 +1,4 @@
-import { FolderOpen, Folder, ChevronRight, Trash2, Edit3, FolderOutput } from 'lucide-react';
+import { FolderOpen, Folder, ChevronRight, Trash2, Edit3, FolderOutput, FolderPlus } from 'lucide-react';
 import React, { DragEventHandler, useEffect, useRef, useState } from 'react';
 import { LinkItem } from './LinkItem';
 import { Folder as FolderInterface, Link, NewLink } from '@/scripts/utils/interfaces';
@@ -18,6 +18,7 @@ interface Props {
   sortLinks: string;
   showEditLinkModal: (link: NewLink) => void;
   showEditFolderModal: (folder: FolderInterface) => void;
+  showAddSubfolderModal: (folder: FolderInterface) => void;
   showDeleteFolderModal: (folder: FolderInterface) => void;
   openAllInFolder: (folderId: number) => void;
   canShowOverlayButtons: boolean;
@@ -36,6 +37,7 @@ export const FolderItem = ({
   sortLinks,
   showEditLinkModal,
   showEditFolderModal,
+  showAddSubfolderModal,
   showDeleteFolderModal,
   openAllInFolder,
   canShowOverlayButtons,
@@ -197,6 +199,16 @@ export const FolderItem = ({
                 }}
               >
                 <FolderOutput size={20} />
+              </button>
+              <button
+                className="text-muted bg-base-300/90 hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                title="New subfolder"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  showAddSubfolderModal(folder);
+                }}
+              >
+                <FolderPlus size={20} />
               </button>
               <button
                 className="text-muted bg-base-300/90 hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity duration-200"

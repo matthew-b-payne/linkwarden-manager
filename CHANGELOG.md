@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 
+## [Unreleased]
+
+### Added
+
+- **New subfolder from a folder row**: hover a folder and use the folder-plus
+  action to open Add Folder with that folder already selected as the parent.
+  After save, the parent stays expanded so the new subfolder is visible.
+
 ## [1.1.3] - 2026-10-18
 
 ### Fixed

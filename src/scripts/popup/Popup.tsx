@@ -208,13 +208,13 @@ const Popup = () => {
       }
     });
   }, [openAddLinkModal]);
-  const openAddFolderModal = useCallback(() => {
+  const openAddFolderModal = useCallback((parentId: number = 0) => {
     setNewFolder({
       id: 0,
       name: '',
       createdAt: '',
       ownerId: 0,
-      parentId: 0,
+      parentId,
       color: defaultFolderColor
     });
 
@@ -398,6 +398,14 @@ const Popup = () => {
     getBrowser().runtime.sendMessage({action: 'createFolder', name: newFolder.name, parentId: newFolder.parentId}).then((result: ApiReturnType<any>) => {
       if (result.success) {
           closeAddFolderModal();
+          if (newFolder.parentId) {
+            setOpenFolders((prev) => {
+              const next = new Set(prev);
+              next.add(newFolder.parentId);
+              setStorageItem('openFolders', Array.from(next));
+              return next;
+            });
+          }
           loadAllLinks();
         } else {
           alert(failureMessage(result, 'Error saving folder. Please try again.'));
@@ -673,7 +681,7 @@ const Popup = () => {
             <Plus size={20} />
           </button>
           <button
-            onClick={openAddFolderModal}
+            onClick={() => openAddFolderModal()}
             title='Add new folder'
             className="ml-2 p-2 rounded-md bg-primary hover:bg-primary-hover text-primary-content focus:outline-none focus:ring-2 focus:ring-primary"
           >
@@ -773,6 +781,7 @@ const Popup = () => {
               sortFolders={folderSort}
               showEditLinkModal={openEditLinkModal}
               showEditFolderModal={openEditFolderModal}
+              showAddSubfolderModal={(folder) => openAddFolderModal(folder.id)}
               showDeleteFolderModal={openDeleteFolderModal}
               openAllInFolder={openAllInFolder}
               canShowOverlayButtons={!isAnyModalShown}
