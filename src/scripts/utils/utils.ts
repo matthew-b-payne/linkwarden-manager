@@ -1,4 +1,4 @@
-import { Folder } from "./interfaces";
+import { Folder, Link, NewLink } from "./interfaces";
 
 export interface TabInfo {
   url: string;
@@ -32,6 +32,38 @@ export function normalizeUrlForComparison(url: string): string {
   } catch {
     return url;
   }
+}
+
+// The cached link saved under this URL, if any, matched the same way as the toolbar's
+// "already saved" badge so the popup and the badge never disagree.
+export function findSavedLink(links: Link[], url: string | undefined): Link | undefined {
+  if (!url || !/^https?:\/\//.test(url)) {
+    return undefined;
+  }
+  const target = normalizeUrlForComparison(url);
+  return links.find((link) => normalizeUrlForComparison(link.url) === target);
+}
+
+// Opens a saved link the way a click on its row does: in a new tab when asked to, otherwise in
+// place of the current tab.
+export function openLinkUrl(url: string, newTab: boolean) {
+  if (newTab) {
+    getBrowser().tabs.create({ url });
+  } else {
+    getBrowser().tabs.update({ url });
+  }
+}
+
+// The edit dialog's shape for a cached link.
+export function linkToNewLink(link: Link): NewLink {
+  return {
+    id: link.id,
+    url: link.url,
+    title: link.name,
+    description: link.description || '',
+    collectionId: link.folder.id,
+    tags: link.tags.map((tag) => tag.name),
+  };
 }
 
 export function getBrowser() {

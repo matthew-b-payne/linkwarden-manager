@@ -4,6 +4,9 @@ import { Link, NewLink } from '@/scripts/utils/interfaces';
 
 interface Props {
   links: Link[];
+  // Set for a typed search, which shows a result count; the tag view reuses this list without one
+  // (its header already shows the tag's link count).
+  query?: string;
   loadLinksForFolder: (id: number) => void;
   sortLinks: string;
   showEditLinkModal: (link: NewLink) => void;
@@ -13,6 +16,7 @@ interface Props {
 
 export const SearchResults = ({
   links,
+  query,
   loadLinksForFolder,
   sortLinks,
   showEditLinkModal,
@@ -29,9 +33,18 @@ export const SearchResults = ({
         ? (a: Link, b: Link) => new Date(a.createdAt).valueOf() - new Date(b.createdAt).valueOf()
         : (a: Link, b: Link) => new Date(b.createdAt).valueOf() - new Date(a.createdAt).valueOf();
   const sortedLinks = [...links].sort(sortFunction);
+  const count = sortedLinks.length;
 
   return (
     <div>
+      {/* polite live region, so screen readers hear the count change as the query is typed */}
+      {query !== undefined && (
+        <div className="mb-2 px-1 text-xs text-muted" aria-live="polite">
+          {count === 0
+            ? `No links match "${query}"`
+            : `${count} ${count === 1 ? 'result' : 'results'} · Enter opens the first, ↓ to browse`}
+        </div>
+      )}
       {sortedLinks.map((link) => (
         <LinkItem
           key={link.id}

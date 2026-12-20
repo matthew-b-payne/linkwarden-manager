@@ -231,6 +231,8 @@ export const TagStructure = ({
               <button
                 key={tag.id}
                 type="button"
+                data-nav-row
+                data-nav-item
                 onClick={() => onSelectTag(tag.id)}
                 className="flex flex-col gap-1.5 rounded-lg bg-surface border border-border p-2 text-left transition-colors duration-200 hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary min-w-0"
               >

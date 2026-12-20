@@ -153,13 +153,18 @@ export const FolderItem = ({
     }
   };
 
-  // Enter/Space toggle the folder, but only when the row itself has focus: the action buttons
-  // inside it handle their own keys, and those events bubble up here.
+  // Enter/Space toggle the folder and Right/Left open/close it (the usual tree keys), but only
+  // when the row itself has focus: the action buttons inside it handle their own keys, and those
+  // events bubble up here. Up/Down are handled by the list as a whole (listNavigation.ts).
   const onRowKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) {
       return;
     }
-    if (event.key === 'Enter' || event.key === ' ') {
+    const toggle =
+      event.key === 'Enter' || event.key === ' ' ||
+      (event.key === 'ArrowRight' && !isOpen) ||
+      (event.key === 'ArrowLeft' && isOpen);
+    if (toggle) {
       event.preventDefault();
       toggleFolder(folder.id);
     }
@@ -173,6 +178,8 @@ export const FolderItem = ({
         tabIndex={0}
         aria-expanded={isOpen}
         aria-label={`${folder.name} folder`}
+        data-nav-row
+        data-nav-item
         onClick={() => toggleFolder(folder.id)}
         onKeyDown={onRowKeyDown}
         onDragEnter={onDragEnter}

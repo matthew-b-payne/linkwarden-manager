@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { Search, Plus, RefreshCcw, FolderPlus, Settings, SquareStack, Folder as FolderIcon, Tag as TagIcon } from 'lucide-react';
+import { Search, Plus, RefreshCcw, FolderPlus, Settings, SquareStack, Folder as FolderIcon, Tag as TagIcon, CircleCheck } from 'lucide-react';
 import { BarLoader } from 'react-spinners';
 import { AddLinkModal } from './components/AddLinkModal';
 import { FolderStructure } from './components/FolderStructure';
 import { TagStructure } from './components/TagStructure';
 import { SearchResults } from './components/SearchResults';
 import { SaveSessionModal } from './components/SaveSessionModal';
-import { defaultFolderColor, getBrowser, getCurrentTabInfo, getCurrentWindowTabs, getStorageItem, openOptions, setStorageItem } from '../utils/utils';
+import { defaultFolderColor, findSavedLink, getBrowser, getCurrentTabInfo, getCurrentWindowTabs, getFullPathName, getStorageItem, linkToNewLink, openLinkUrl, openOptions, setStorageItem } from '../utils/utils';
 import { DeleteFolderModal } from './components/DeleteFolderModal';
 import { AddFolderModal } from './components/AddFolderModal';
 import { Folder, Link, LinksByFolder, NewLink, SaveSessionRequest, SaveSessionResult, SessionTab, Tag } from '../utils/interfaces';
@@ -14,6 +14,7 @@ import { ApiReturnType } from '../service-worker/bookmark-manager-service';
 import { ResizeGrip } from './components/ResizeGrip';
 import { applyDocumentSize, MODAL_MIN_HEIGHT, PopupSize, readPopupSize, resendDocumentSize, savePopupSize } from './popupSize';
 import { hasHostAccess, hostOriginPattern, requestHostAccess } from '../utils/hostPermission';
+import { firstResultUrl, focusFirstItem, moveFocus } from './listNavigation';
 
 type BrowseMode = 'folders' | 'tags';
 
@@ -65,6 +66,8 @@ const Popup = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
   const isLoadingRef = useRef(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const setLoading = useCallback((value: boolean) => {
     isLoadingRef.current = value;
     setIsLoading(value);
@@ -271,6 +274,45 @@ const Popup = () => {
     setSearchQuery(e.target.value);
   };
 
+  // Launcher-style keys: the search box has focus when the popup opens, Enter opens the top
+  // result (Ctrl/Cmd+Enter in a new tab), and Down moves into the list.
+  const onSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    const list = listRef.current;
+    if (!list) {
+      return;
+    }
+    if (event.key === 'ArrowDown') {
+      if (focusFirstItem(list)) {
+        event.preventDefault();
+      }
+    } else if (event.key === 'Enter' && searchQuery) {
+      const url = firstResultUrl(list);
+      if (url) {
+        event.preventDefault();
+        openLinkUrl(url, event.ctrlKey || event.metaKey || openLinksInNewTab);
+      }
+    }
+  };
+
+  // Up/Down through every visible row of whichever view is showing; Up from the first row goes
+  // back to the search box.
+  const onListKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+      return;
+    }
+    const list = event.currentTarget;
+    const result = moveFocus(list, event.key === 'ArrowDown' ? 1 : -1);
+    if (result === 'before-first') {
+      searchInputRef.current?.focus();
+    } else if (result === 'none' && event.key === 'ArrowDown' && (event.target as HTMLElement).tagName === 'INPUT') {
+      // e.g. the tag view's own filter box, which sits above its cards
+      focusFirstItem(list);
+    } else if (result === 'none') {
+      return;
+    }
+    event.preventDefault();
+  };
+
 
   const filteredLinks = Object.values(linksByFolder).flat().filter(
     (link) =>
@@ -313,6 +355,23 @@ const Popup = () => {
       (link) => link.tags && link.tags.some((tag) => tag.id === selectedTagId),
     );
   }, [allCachedLinks, selectedTagId]);
+
+  // The page in the current tab, if it is already in the library. Drives the "Saved in …" line
+  // under the toolbar, so adding it again isn't the only obvious action.
+  const [currentTabUrl, setCurrentTabUrl] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    getCurrentTabInfo().then((tab) => setCurrentTabUrl(tab.url)).catch(() => undefined);
+  }, []);
+  const currentTabSavedLink = useMemo(
+    () => findSavedLink(allCachedLinks, currentTabUrl),
+    [allCachedLinks, currentTabUrl],
+  );
+
+  // Full path ("Development/Frontend") when the folder list knows the folder, else the cached name.
+  const folderLabel = useCallback((link: Link) => {
+    const folder = folders.find((candidate) => candidate.id === link.folder.id);
+    return folder ? getFullPathName(folders, folder) : link.folder.name;
+  }, [folders]);
 
   const ensureTagsLoaded = useCallback(() => {
     getBrowser().runtime.sendMessage({ action: 'fetchTags' }).then((tags: ApiReturnType<Tag[]>) => {
@@ -505,6 +564,14 @@ const Popup = () => {
     });
   };
 
+  // Re-checked as the URL field is edited, so pasting a saved URL warns too, not just the tab's.
+  const addLinkDuplicate = showAddLinkModal ? findSavedLink(allCachedLinks, newLink.url) : undefined;
+
+  const editExistingInsteadOfAdding = (link: Link) => {
+    closeAddLinkModal();
+    openEditLinkModal(linkToNewLink(link));
+  };
+
   const openSaveSessionModal = useCallback(() => {
     getCurrentWindowTabs().then((tabs) => {
       setSessionTabs(tabs);
@@ -663,10 +730,14 @@ const Popup = () => {
         <div className="flex items-center shrink-0">
           <div className="relative flex-grow">
             <input
+              ref={searchInputRef}
               type="text"
               placeholder="Search links..."
+              aria-label="Search links"
+              autoFocus
               value={searchQuery}
               onChange={handleSearch}
+              onKeyDown={onSearchKeyDown}
               className="w-full pl-10 pr-4 py-2 rounded-md border text-sm bg-surface border-border text-base-content focus:outline-none focus:ring-2 focus:ring-primary"
             />
             <Search
@@ -717,6 +788,21 @@ const Popup = () => {
             <img src='/assets/icon-48.png' width='32' height='32' alt='Open Linkwarden' />
           </button>
         </div>
+        {currentTabSavedLink && (
+          <div className="mt-2 flex items-center gap-1.5 px-2 py-1.5 rounded-md bg-surface text-xs shrink-0 min-w-0">
+            <CircleCheck size={16} className="text-success shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              This page is saved in <span className="font-medium">{folderLabel(currentTabSavedLink)}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => openEditLinkModal(linkToNewLink(currentTabSavedLink))}
+              className="ml-auto shrink-0 px-2 py-0.5 rounded text-primary hover:bg-surface-hover font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              Edit
+            </button>
+          </div>
+        )}
         <div className="mt-2 flex rounded-md border border-border overflow-hidden text-sm shrink-0">
           <button
             type="button"
@@ -746,10 +832,11 @@ const Popup = () => {
         <div className="flex justify-center mb-4 h-[4px] shrink-0">
           <BarLoader width={"350px"} loading={isLoading} color={'var(--lw-loader)'} />
         </div>
-        <div className="flex-1 min-h-0 overflow-y-auto">
+        <div className="flex-1 min-h-0 overflow-y-auto" ref={listRef} onKeyDown={onListKeyDown}>
           {searchQuery ? (
             <SearchResults
               links={filteredLinks}
+              query={searchQuery}
               loadLinksForFolder={loadLinksForFolder}
               sortLinks={linkSort}
               showEditLinkModal={openEditLinkModal}
@@ -801,6 +888,9 @@ const Popup = () => {
             closeAddLinkModal={closeAddLinkModal}
             onCreateFolder={handleCreateFolderFromLinkModal}
             isCreatingFolder={isCreatingFolder}
+            existingLink={addLinkDuplicate}
+            existingLinkFolder={addLinkDuplicate ? folderLabel(addLinkDuplicate) : undefined}
+            onEditExisting={editExistingInsteadOfAdding}
           />
         )}
         {showEditLinkModal && (

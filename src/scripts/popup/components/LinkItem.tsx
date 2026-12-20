@@ -1,7 +1,7 @@
 import { ApiReturnType } from '@/scripts/service-worker/bookmark-manager-service';
 import { Link, NewLink } from '@/scripts/utils/interfaces';
 import { setLinkDragData } from '@/scripts/utils/linkDrag';
-import { faviconUrl, getBrowser } from '@/scripts/utils/utils';
+import { faviconUrl, getBrowser, linkToNewLink, openLinkUrl } from '@/scripts/utils/utils';
 import { Edit3, Globe, Trash2 } from 'lucide-react';
 import React, { DragEventHandler, KeyboardEventHandler, MouseEventHandler, useRef, useState } from 'react';
 
@@ -60,13 +60,7 @@ export const LinkItem = ({
 
   const tagsTexts = link.tags.map((tag) => tag.name).join(', ');
 
-  const openLink = (newTab: boolean) => {
-    if (newTab || openLinksInNewTab) {
-      getBrowser().tabs.create({'url': link.url});
-    } else {
-      getBrowser().tabs.update({'url': link.url});
-    }
-  };
+  const openLink = (newTab: boolean) => openLinkUrl(link.url, newTab || openLinksInNewTab);
 
   const onMouseUp: MouseEventHandler<HTMLDivElement> = (event: React.MouseEvent<HTMLDivElement, MouseEvent>) => {
     if (!event.target || event.detail > 1 || isDraggingRef.current || Date.now() - dragEndedAt.current < 200) {
@@ -114,6 +108,7 @@ export const LinkItem = ({
       onDragStart={draggable ? onDragStart : undefined}
       onDragEnd={draggable ? onDragEnd : undefined}
       title={draggable ? 'Drag onto a folder to move this link' : undefined}
+      data-nav-row
     >
       {/* While the row is hovered or focused, the edit/delete buttons sit over its right edge;
           the padding makes the text truncate short of them instead of running underneath. */}
@@ -122,6 +117,8 @@ export const LinkItem = ({
         role="link"
         tabIndex={0}
         aria-label={`${link.name} (${link.url})`}
+        data-nav-item
+        data-url={link.url}
         onMouseUp={onMouseUp}
         onKeyDown={onKeyDown}
       >
@@ -177,14 +174,7 @@ export const LinkItem = ({
         <div className='absolute top-0 right-2 z-1 h-full flex'>
           <div className='m-auto space-x-2'>
             <button
-            onClick={() => showEditLinkModal({
-              id: link.id,
-              url: link.url,
-              title: link.name,
-              description: link.description || '',
-              collectionId: link.folder.id,
-              tags: link.tags.map((tag) => tag.name),
-            })}
+            onClick={() => showEditLinkModal(linkToNewLink(link))}
             className="text-muted bg-surface hover:text-primary rounded-sm opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-opacity duration-200"
             title="Edit link"
             aria-label={`Edit link ${link.name}`}
