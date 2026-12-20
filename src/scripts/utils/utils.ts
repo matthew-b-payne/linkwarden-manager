@@ -93,6 +93,25 @@ export function getFullPathName(allFolders: Folder[], targetFolder: Folder) {
 	return targetFolder.name;
 }
 
+// Site icon for a saved link, served by Chrome's own favicon cache (the MV3 `favicon` permission):
+// nothing leaves the browser, unlike a third-party icon service, which would learn the hostname of
+// every link the popup renders. Firefox has no equivalent, so it gets null and callers draw a
+// generic icon. Sites never visited in this browser come back as Chrome's default globe.
+export function faviconUrl(pageUrl: string): string | null {
+  try {
+    const browserApi = getBrowser();
+    if (!browserApi.runtime.getManifest().permissions?.includes('favicon')) {
+      return null;
+    }
+    const url = new URL(browserApi.runtime.getURL('/_favicon/'));
+    url.searchParams.set('pageUrl', pageUrl);
+    url.searchParams.set('size', '32');
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 export const defaultFolderColor = '#0ea5e9';
 
 // Open-all skips the confirm step at or below this many links; larger batches still ask.

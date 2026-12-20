@@ -83,8 +83,8 @@ re-versioned for listing copy.
 > NO ACCOUNT, NO TRACKING
 >
 > There is no account with this extension, no analytics, no telemetry and no server of
-> its own. It talks to your instance and nowhere else. (Site icons beside links are
-> fetched from DuckDuckGo, which is disclosed in the privacy policy.)
+> its own. It talks to your instance and nowhere else. (Site icons beside links come
+> from your browser's own favicon cache, not from any online icon service.)
 >
 > Unofficial project — not affiliated with, endorsed by, or supported by Linkwarden.
 > Open source: https://github.com/matthew-b-payne/linkwarden-manager
@@ -110,6 +110,8 @@ re-versioned for listing copy.
 - **tabs** — "Save all tabs as a session" needs the URL and title of each tab in
   the current window, and restoring a session opens a collection's links as a new
   window.
+- **favicon** — Show site icons beside saved links from the browser's own favicon
+  cache, so no third-party icon service needs to be contacted.
 - **alarms** — Refresh the cached link list on an interval (default 10 minutes,
   configurable and disableable) so the "already saved" badge is accurate without
   the popup being opened.
@@ -137,9 +139,9 @@ Certify all three:
 - not used or transferred for purposes unrelated to the single purpose,
 - not used or transferred to determine creditworthiness or for lending.
 
-Note when asked about third-party transfer: link rows load favicons from
-`https://icons.duckduckgo.com/ip3/<hostname>.ico`, which reveals link *hostnames*
-to DuckDuckGo. Disclosed in `PRIVACY.md`.
+Note when asked about third-party transfer: there is none. Link-row favicons come
+from Chrome's local favicon cache via the `favicon` permission (`/_favicon/` URLs),
+so no hostname is sent to any icon service.
 
 ## Graphics
 

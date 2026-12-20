@@ -125,7 +125,9 @@ const createBaseChromeManifest = async (): Promise<ManifestChrome> => {
         48: 'assets/icon-48.png',
         128: 'assets/icon-128.png',
       },
-      permissions: ['storage', 'alarms', 'tabs', 'activeTab', 'windows'],
+      // `favicon` lets link rows read icons from Chrome's local favicon cache instead of a remote
+      // icon service; it carries no install warning.
+      permissions: ['storage', 'alarms', 'tabs', 'activeTab', 'windows', 'favicon'],
       // The user's Linkwarden instance can be at any address, so no fixed origin can be declared;
       // requested at runtime for that one origin when the host is saved in Options, which keeps
       // the install free of the "read and change all your data on all websites" warning.
@@ -203,8 +205,8 @@ const createBaseFirefoxManifest = async (): Promise<ManifestFirefox> => {
           // which the accent-colour tokens in src/styles/index.css depend on.
           strict_min_version: "113.0",
           // Required by AMO for new submissions since 2025-11-03. These match PRIVACY.md:
-          // the API token, saved link content, tab URLs on save, and favicon hostnames sent
-          // to DuckDuckGo. "none" would be a false declaration.
+          // the API token, saved link content and tab URLs on save, all sent to the user's own
+          // Linkwarden instance. "none" would be a false declaration.
           data_collection_permissions: {
             required: [
               "authenticationInfo",

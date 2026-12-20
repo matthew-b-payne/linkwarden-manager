@@ -1,6 +1,6 @@
 # Privacy Policy — Linkwarden Manager (Unofficial)
 
-Last updated: 2026-08-04
+Last updated: 2026-12-20
 
 Linkwarden Manager is an unofficial browser extension for [Linkwarden](https://linkwarden.app).
 It is not affiliated with Linkwarden.
@@ -40,10 +40,9 @@ None of it is transmitted to the author of this extension.
 - **The URL and title of the current tab**, and — when you use "save all tabs as
   a session" — of the tabs in the current window. These are sent only to your
   Linkwarden instance, only when you save them.
-- **Favicons via DuckDuckGo.** Link rows load a site icon from
-  `https://icons.duckduckgo.com/ip3/<hostname>.ico`. This discloses the *hostname*
-  of links shown in the popup to DuckDuckGo (no URL path, no title, no token).
-  See DuckDuckGo's [privacy policy](https://duckduckgo.com/privacy).
+Nothing else. Site icons beside links are read from the browser's own local favicon
+cache on Chrome (no network request), and shown as a generic icon on Firefox; no
+third-party icon service is contacted.
 
 ## Permissions and why they are requested
 
@@ -52,6 +51,7 @@ None of it is transmitted to the author of this extension.
 | `storage` | Store the settings and the local cache described above. |
 | `activeTab` | Read the current tab's URL and title when you save it. |
 | `tabs` | Read URLs/titles of the tabs in the current window for "save all tabs as a session", and reopen a collection's links as a new window. |
+| `favicon` (Chrome) | Show site icons beside links from the browser's local favicon cache, without contacting any icon service. |
 | `alarms` | Periodically refresh the cached link list so the "already saved" badge stays accurate. Configurable, and disableable, in Options. |
 | Host access | A self-hosted Linkwarden instance can be at any address, so no fixed one can be declared up front. On Chrome the extension therefore requests access to **only the origin you enter**, at the moment you save it in Options — nothing is granted at install, and revoking it in `chrome://extensions` is enough to cut the extension off. Firefox (MV2) grants `<all_urls>` at install instead, since it has no equivalent per-origin flow here. Either way the access is only ever used to call your host: no content script is injected into any page and no page content is read. |
 

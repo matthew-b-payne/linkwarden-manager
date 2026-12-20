@@ -1,9 +1,9 @@
 import { ApiReturnType } from '@/scripts/service-worker/bookmark-manager-service';
 import { Link, NewLink } from '@/scripts/utils/interfaces';
 import { setLinkDragData } from '@/scripts/utils/linkDrag';
-import { getBrowser } from '@/scripts/utils/utils';
-import { Edit3, Trash2 } from 'lucide-react';
-import React, { DragEventHandler, MouseEventHandler, useRef, useState } from 'react';
+import { faviconUrl, getBrowser } from '@/scripts/utils/utils';
+import { Edit3, Globe, Trash2 } from 'lucide-react';
+import React, { DragEventHandler, KeyboardEventHandler, MouseEventHandler, useRef, useState } from 'react';
 
 interface Props {
   link: Link;
@@ -60,6 +60,14 @@ export const LinkItem = ({
 
   const tagsTexts = link.tags.map((tag) => tag.name).join(', ');
 
+  const openLink = (newTab: boolean) => {
+    if (newTab || openLinksInNewTab) {
+      getBrowser().tabs.create({'url': link.url});
+    } else {
+      getBrowser().tabs.update({'url': link.url});
+    }
+  };
+
   const onMouseUp: MouseEventHandler<HTMLDivElement> = (event: React.MouseEvent<HTMLDivElement, MouseEvent>) => {
     if (!event.target || event.detail > 1 || isDraggingRef.current || Date.now() - dragEndedAt.current < 200) {
       return;
@@ -68,17 +76,24 @@ export const LinkItem = ({
 
     switch(event.button) {
       case MouseButtons.LEFT:
-        if(event.ctrlKey || event.metaKey || openLinksInNewTab) {
-          getBrowser().tabs.create({'url': link.url});
-        } else {
-          getBrowser().tabs.update({'url': link.url});
-        }
+        openLink(event.ctrlKey || event.metaKey);
         break;
       case MouseButtons.MIDDLE:
-        getBrowser().tabs.create({'url': link.url});
+        openLink(true);
         break;
     }
   }
+
+  // Keyboard equivalent of the click: Enter opens, Ctrl/Cmd+Enter opens in a new tab.
+  const onKeyDown: KeyboardEventHandler<HTMLDivElement> = (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      openLink(event.ctrlKey || event.metaKey);
+    }
+  };
+
+  const [faviconFailed, setFaviconFailed] = useState(false);
+  const iconSrc = faviconFailed ? null : faviconUrl(link.url);
 
   const onDragStart: DragEventHandler<HTMLDivElement> = (event) => {
     isDraggingRef.current = true;
@@ -100,9 +115,22 @@ export const LinkItem = ({
       onDragEnd={draggable ? onDragEnd : undefined}
       title={draggable ? 'Drag onto a folder to move this link' : undefined}
     >
-      <div className='cursor-pointer' onMouseUp={onMouseUp}>
+      {/* While the row is hovered or focused, the edit/delete buttons sit over its right edge;
+          the padding makes the text truncate short of them instead of running underneath. */}
+      <div
+        className={`cursor-pointer rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${canShowOverlayButtons ? 'group-hover:pr-16 group-focus-within:pr-16' : ''}`}
+        role="link"
+        tabIndex={0}
+        aria-label={`${link.name} (${link.url})`}
+        onMouseUp={onMouseUp}
+        onKeyDown={onKeyDown}
+      >
         <div className="flex items-center text-sm">
-          <img src={`https://icons.duckduckgo.com/ip3/${new URL(link.url).hostname}.ico`} width={16} height={16} loading='lazy' className='mr-1' />
+          {iconSrc ? (
+            <img src={iconSrc} width={16} height={16} loading='lazy' alt='' className='mr-1 shrink-0' onError={() => setFaviconFailed(true)} />
+          ) : (
+            <Globe size={16} className='mr-1 shrink-0 text-muted' aria-hidden='true' />
+          )}
           <div className='truncate'>
             {link.name}
           </div>
@@ -157,15 +185,17 @@ export const LinkItem = ({
               collectionId: link.folder.id,
               tags: link.tags.map((tag) => tag.name),
             })}
-            className="text-muted bg-surface/90 hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+            className="text-muted bg-surface hover:text-primary rounded-sm opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-opacity duration-200"
             title="Edit link"
+            aria-label={`Edit link ${link.name}`}
           >
             <Edit3 size={24} />
           </button>
             <button
               onClick={handleDelete}
-              className="text-muted bg-surface/90 hover:text-danger opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+              className="text-muted bg-surface hover:text-danger rounded-sm opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-opacity duration-200"
               title="Delete link"
+              aria-label={`Delete link ${link.name}`}
             >
               <Trash2 size={24} />
             </button>

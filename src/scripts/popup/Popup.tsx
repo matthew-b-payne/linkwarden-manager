@@ -176,15 +176,20 @@ const Popup = () => {
   }, [loadAllLinks]);
 
   const openAddLinkModal = useCallback(() => {
-    getCurrentTabInfo().then((tabinfo) => {
-      const unorganized = folders.find(
+    // The add_current_tab shortcut opens this on mount, before the cached folder list has reached
+    // state; read the cache directly then, or the link would default to "no folder" (id 0).
+    const foldersReady: Promise<Folder[]> = folders.length > 0
+      ? Promise.resolve(folders)
+      : getStorageItem('allFolders').then((cached: Folder[] | undefined) => cached ?? []);
+    Promise.all([getCurrentTabInfo(), foldersReady]).then(([tabinfo, availableFolders]) => {
+      const unorganized = availableFolders.find(
         (folder) => folder.name === 'Unorganized',
       );
       setNewLink({
         url: tabinfo.url,
         title: tabinfo.title || '',
         description: '',
-        collectionId: unorganized ? unorganized.id : folders[0]?.id ?? 0,
+        collectionId: unorganized ? unorganized.id : availableFolders[0]?.id ?? 0,
         tags: [],
         id: 0,
       });
@@ -380,6 +385,10 @@ const Popup = () => {
 
   const saveNewLink = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!newLink.collectionId) {
+      alert('Choose a folder for this link.');
+      return;
+    }
     getBrowser().runtime.sendMessage({action: 'saveLink', link: newLink}).then((result: ApiReturnType<any>) => {
       if (result.success) {
           closeAddLinkModal();
