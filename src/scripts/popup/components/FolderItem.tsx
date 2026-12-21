@@ -1,4 +1,4 @@
-import { FolderOpen, Folder, ChevronRight, Trash2, Edit3, FolderOutput } from 'lucide-react';
+import { FolderOpen, Folder, ChevronRight, Trash2, Edit3, FolderOutput, FolderPlus } from 'lucide-react';
 import React, { DragEventHandler, useEffect, useRef, useState } from 'react';
 import { LinkItem } from './LinkItem';
 import { Folder as FolderInterface, Link, NewLink } from '@/scripts/utils/interfaces';
@@ -23,6 +23,7 @@ interface Props {
   showEditLinkModal: (link: NewLink) => void;
   showEditFolderModal: (folder: FolderInterface) => void;
   showDeleteFolderModal: (folder: FolderInterface) => void;
+  showAddSubfolderModal: (parentId: number) => void;
   openAllInFolder: (folderId: number) => void;
   canShowOverlayButtons: boolean;
   openLinksInNewTab: boolean;
@@ -41,6 +42,7 @@ export const FolderItem = ({
   showEditLinkModal,
   showEditFolderModal,
   showDeleteFolderModal,
+  showAddSubfolderModal,
   openAllInFolder,
   canShowOverlayButtons,
   openLinksInNewTab,
@@ -204,7 +206,7 @@ export const FolderItem = ({
         }
 
         {/* reserve room for the hover/focus action buttons so they don't cover a long name */}
-        <span className={`flex-grow text-sm truncate ${canShowOverlayButtons ? 'group-hover:pr-20 group-focus-within:pr-20' : ''}`}>{folder.name}</span>
+        <span className={`flex-grow text-sm truncate ${canShowOverlayButtons ? 'group-hover:pr-28 group-focus-within:pr-28' : ''}`}>{folder.name}</span>
         <ChevronRight
           size={20}
           className={`text-muted transform transition-transform ${isOpen ? 'rotate-90' : ''}`}
@@ -227,6 +229,21 @@ export const FolderItem = ({
                 }}
               >
                 <FolderOutput size={20} />
+              </button>
+              <button
+                className={`${actionButtonClass} hover:text-primary`}
+                title="New subfolder"
+                aria-label={`New subfolder in ${folder.name}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  // expand this folder too, so the new subfolder is visible once it's created
+                  if (!isOpen) {
+                    toggleFolder(folder.id);
+                  }
+                  showAddSubfolderModal(folder.id);
+                }}
+              >
+                <FolderPlus size={20} />
               </button>
               <button
                 className={`${actionButtonClass} hover:text-primary`}

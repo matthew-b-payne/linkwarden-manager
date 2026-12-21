@@ -13,6 +13,7 @@ interface Props {
   showEditLinkModal: (link: NewLink) => void;
   showEditFolderModal: (folder: Folder) => void;
   showDeleteFolderModal: (folder: Folder) => void;
+  showAddSubfolderModal: (parentId: number) => void;
   openAllInFolder: (folderId: number) => void;
   canShowOverlayButtons: boolean;
   openLinksInNewTab: boolean;
@@ -30,6 +31,7 @@ export const FolderStructure = ({
   showEditLinkModal,
   showEditFolderModal,
   showDeleteFolderModal,
+  showAddSubfolderModal,
   openAllInFolder,
   canShowOverlayButtons,
   openLinksInNewTab,
@@ -76,6 +78,7 @@ export const FolderStructure = ({
       showEditLinkModal={showEditLinkModal}
       showEditFolderModal={showEditFolderModal}
       showDeleteFolderModal={showDeleteFolderModal}
+      showAddSubfolderModal={showAddSubfolderModal}
       openAllInFolder={openAllInFolder}
       canShowOverlayButtons={canShowOverlayButtons}
       openLinksInNewTab={openLinksInNewTab}

@@ -216,13 +216,15 @@ const Popup = () => {
       }
     });
   }, [openAddLinkModal]);
-  const openAddFolderModal = useCallback(() => {
+  // parentId preselects the parent in the dialog: 0 (root) from the toolbar, the folder's own id
+  // from a folder row's "New subfolder" button
+  const openAddFolderModal = useCallback((parentId: number = 0) => {
     setNewFolder({
       id: 0,
       name: '',
       createdAt: '',
       ownerId: 0,
-      parentId: 0,
+      parentId,
       color: defaultFolderColor
     });
 
@@ -753,7 +755,7 @@ const Popup = () => {
             <Plus size={20} />
           </button>
           <button
-            onClick={openAddFolderModal}
+            onClick={() => openAddFolderModal()}
             title='Add new folder'
             className="ml-2 p-2 rounded-md bg-primary hover:bg-primary-hover text-primary-content focus:outline-none focus:ring-2 focus:ring-primary"
           >
@@ -870,6 +872,7 @@ const Popup = () => {
               showEditLinkModal={openEditLinkModal}
               showEditFolderModal={openEditFolderModal}
               showDeleteFolderModal={openDeleteFolderModal}
+              showAddSubfolderModal={openAddFolderModal}
               openAllInFolder={openAllInFolder}
               canShowOverlayButtons={!isAnyModalShown}
               openLinksInNewTab={openLinksInNewTab}
