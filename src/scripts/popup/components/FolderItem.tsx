@@ -22,8 +22,8 @@ interface Props {
   sortLinks: string;
   showEditLinkModal: (link: NewLink) => void;
   showEditFolderModal: (folder: FolderInterface) => void;
+  showAddSubfolderModal: (folder: FolderInterface) => void;
   showDeleteFolderModal: (folder: FolderInterface) => void;
-  showAddSubfolderModal: (parentId: number) => void;
   openAllInFolder: (folderId: number) => void;
   canShowOverlayButtons: boolean;
   openLinksInNewTab: boolean;
@@ -41,8 +41,8 @@ export const FolderItem = ({
   sortLinks,
   showEditLinkModal,
   showEditFolderModal,
-  showDeleteFolderModal,
   showAddSubfolderModal,
+  showDeleteFolderModal,
   openAllInFolder,
   canShowOverlayButtons,
   openLinksInNewTab,
@@ -236,11 +236,7 @@ export const FolderItem = ({
                 aria-label={`New subfolder in ${folder.name}`}
                 onClick={(e) => {
                   e.stopPropagation();
-                  // expand this folder too, so the new subfolder is visible once it's created
-                  if (!isOpen) {
-                    toggleFolder(folder.id);
-                  }
-                  showAddSubfolderModal(folder.id);
+                  showAddSubfolderModal(folder);
                 }}
               >
                 <FolderPlus size={20} />

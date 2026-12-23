@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Keyboard use of the popup**: the search box has focus on open, Enter opens the first
+  result, and the arrow keys, Tab and Enter work throughout the folder and link lists.
+- **Search result count**, and an "already saved" notice for the current page in the popup
+  and in the Add link dialog, with a shortcut to edit the existing link.
 - **Search filters**: `tag:`, `in:` (folder, including subfolders) and `site:`, combinable
   with each other and with plain text; quote names with spaces. Matching text is highlighted.
 - **Right-click menus**: save the page, a link, or selected text as a note without opening
@@ -16,12 +20,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   duplicated; selected text is added to its notes instead. Needs the `contextMenus`
   permission, which has no install warning.
 - **Default folder** option, used by right-click saves and as Add link's starting folder.
+- **New subfolder from a folder row**: hover a folder and use the folder-plus
+  action to open Add Folder with that folder already selected as the parent.
+  After save, the parent stays expanded so the new subfolder is visible.
 
 ### Changed
 
+- Site icons come from Chrome's local favicon cache (new `favicon` permission) instead of
+  DuckDuckGo, which was sent the hostname of every link shown. Firefox shows a generic icon.
 - The link and folder dialogs have titles, matching label sizes and roomier spacing.
 - The "not configured" and "grant access" screens fill the popup and say what the extension
   does.
+
+### Fixed
+
+- Hover buttons no longer cover a row's text.
+- Add link opened from the keyboard shortcut could show one folder and save to none.
 
 ## [1.1.3] - 2026-10-18
 

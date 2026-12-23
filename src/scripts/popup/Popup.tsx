@@ -470,6 +470,14 @@ const Popup = () => {
     getBrowser().runtime.sendMessage({action: 'createFolder', name: newFolder.name, parentId: newFolder.parentId}).then((result: ApiReturnType<any>) => {
       if (result.success) {
           closeAddFolderModal();
+          if (newFolder.parentId) {
+            setOpenFolders((prev) => {
+              const next = new Set(prev);
+              next.add(newFolder.parentId);
+              setStorageItem('openFolders', Array.from(next));
+              return next;
+            });
+          }
           loadAllLinks();
         } else {
           alert(failureMessage(result, 'Error saving folder. Please try again.'));
@@ -868,8 +876,8 @@ const Popup = () => {
               sortFolders={folderSort}
               showEditLinkModal={openEditLinkModal}
               showEditFolderModal={openEditFolderModal}
+              showAddSubfolderModal={(folder) => openAddFolderModal(folder.id)}
               showDeleteFolderModal={openDeleteFolderModal}
-              showAddSubfolderModal={openAddFolderModal}
               openAllInFolder={openAllInFolder}
               canShowOverlayButtons={!isAnyModalShown}
               openLinksInNewTab={openLinksInNewTab}
