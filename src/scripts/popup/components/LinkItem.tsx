@@ -4,6 +4,7 @@ import { setLinkDragData } from '@/scripts/utils/linkDrag';
 import { faviconUrl, getBrowser, linkToNewLink, openLinkUrl } from '@/scripts/utils/utils';
 import { Edit3, Globe, Trash2 } from 'lucide-react';
 import React, { DragEventHandler, KeyboardEventHandler, MouseEventHandler, useRef, useState } from 'react';
+import { Highlight } from './Highlight';
 
 interface Props {
   link: Link;
@@ -14,6 +15,8 @@ interface Props {
   showCollectionName?: boolean;
   // only the folder tree offers drop targets, so only it turns links into drag sources
   draggable?: boolean;
+  // search text to mark wherever it appears in the row
+  highlight?: string;
 }
 
 const MouseButtons = {
@@ -30,6 +33,7 @@ export const LinkItem = ({
   openLinksInNewTab,
   showCollectionName = false,
   draggable = false,
+  highlight,
 }: Props) => {
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -129,20 +133,20 @@ export const LinkItem = ({
             <Globe size={16} className='mr-1 shrink-0 text-muted' aria-hidden='true' />
           )}
           <div className='truncate'>
-            {link.name}
+            <Highlight text={link.name} match={highlight} />
           </div>
         </div>
         <div className="flex justify-between mt-1 text-xs text-muted">
-          <span title={link.url} className="truncate max-w-[60%]">{link.url}</span>
+          <span title={link.url} className="truncate max-w-[60%]"><Highlight text={link.url} match={highlight} /></span>
           {link.tags && link.tags.length > 0 && (
             <span title={tagsTexts} className="truncate max-w-[40%] text-right">
-              {tagsTexts}
+              <Highlight text={tagsTexts} match={highlight} />
             </span>
           )}
         </div>
         {link.description ? (
           <div title={link.description} className="mt-1 text-xs text-muted line-clamp-2">
-            {link.description}
+            <Highlight text={link.description} match={highlight} />
           </div>
         ) : null}
         {showCollectionName && (

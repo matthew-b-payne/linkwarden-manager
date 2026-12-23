@@ -119,10 +119,9 @@ export function getParentFolder(allFolders: Folder[], targetFolder: Folder) {
 }
 
 export function getFullPathName(allFolders: Folder[], targetFolder: Folder) {
-	if(!!targetFolder.parentId) {
-		return `${getFullPathName(allFolders, getParentFolder(allFolders, targetFolder))}/${targetFolder.name}`;
-	}
-	return targetFolder.name;
+	// the parent can be missing from the list, e.g. for a subcollection shared without its parent
+	const parent = targetFolder.parentId ? getParentFolder(allFolders, targetFolder) : undefined;
+	return parent ? `${getFullPathName(allFolders, parent)}/${targetFolder.name}` : targetFolder.name;
 }
 
 // Site icon for a saved link, served by Chrome's own favicon cache (the MV3 `favicon` permission):

@@ -15,6 +15,7 @@ import { ResizeGrip } from './components/ResizeGrip';
 import { applyDocumentSize, MODAL_MIN_HEIGHT, PopupSize, readPopupSize, resendDocumentSize, savePopupSize } from './popupSize';
 import { hasHostAccess, hostOriginPattern, requestHostAccess } from '../utils/hostPermission';
 import { firstResultUrl, focusFirstItem, moveFocus } from './listNavigation';
+import { hasCriteria, matchesQuery, parseSearchQuery } from './searchQuery';
 
 type BrowseMode = 'folders' | 'tags';
 
@@ -287,7 +288,7 @@ const Popup = () => {
       if (focusFirstItem(list)) {
         event.preventDefault();
       }
-    } else if (event.key === 'Enter' && searchQuery) {
+    } else if (event.key === 'Enter' && isSearching) {
       const url = firstResultUrl(list);
       if (url) {
         event.preventDefault();
@@ -316,22 +317,28 @@ const Popup = () => {
   };
 
 
-  const filteredLinks = Object.values(linksByFolder).flat().filter(
-    (link) =>
-      link.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      link.url.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (link.description &&
-        link.description.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (link.tags &&
-        link.tags.some((tag) =>
-          tag.name.toLowerCase().includes(searchQuery.toLowerCase()),
-        )),
-  );
-
   const allCachedLinks = useMemo(
     () => Object.values(linksByFolder).flat(),
     [linksByFolder],
   );
+
+  // Full path ("Development/Frontend") of every folder the folder list knows.
+  const folderPaths = useMemo(
+    () => new Map(folders.map((folder) => [folder.id, getFullPathName(folders, folder)])),
+    [folders],
+  );
+  const folderLabel = useCallback(
+    (link: Link) => folderPaths.get(link.folder.id) ?? link.folder.name,
+    [folderPaths],
+  );
+
+  const isSearching = searchQuery.trim() !== '';
+  const filteredLinks = useMemo(() => {
+    const query = parseSearchQuery(searchQuery);
+    return hasCriteria(query)
+      ? allCachedLinks.filter((link) => matchesQuery(link, folderLabel(link), query))
+      : [];
+  }, [allCachedLinks, folderLabel, searchQuery]);
 
   const browseTags = useMemo(() => {
     if (allTags.length > 0) {
@@ -368,12 +375,6 @@ const Popup = () => {
     () => findSavedLink(allCachedLinks, currentTabUrl),
     [allCachedLinks, currentTabUrl],
   );
-
-  // Full path ("Development/Frontend") when the folder list knows the folder, else the cached name.
-  const folderLabel = useCallback((link: Link) => {
-    const folder = folders.find((candidate) => candidate.id === link.folder.id);
-    return folder ? getFullPathName(folders, folder) : link.folder.name;
-  }, [folders]);
 
   const ensureTagsLoaded = useCallback(() => {
     getBrowser().runtime.sendMessage({ action: 'fetchTags' }).then((tags: ApiReturnType<Tag[]>) => {
@@ -736,6 +737,7 @@ const Popup = () => {
               type="text"
               placeholder="Search links..."
               aria-label="Search links"
+              title={'Narrow a search with tag:, in: (folder) and site:\ne.g. borrow tag:rust in:Development site:rust-lang.org'}
               autoFocus
               value={searchQuery}
               onChange={handleSearch}
@@ -835,10 +837,10 @@ const Popup = () => {
           <BarLoader width={"350px"} loading={isLoading} color={'var(--lw-loader)'} />
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto" ref={listRef} onKeyDown={onListKeyDown}>
-          {searchQuery ? (
+          {isSearching ? (
             <SearchResults
               links={filteredLinks}
-              query={searchQuery}
+              query={searchQuery.trim()}
               loadLinksForFolder={loadLinksForFolder}
               sortLinks={linkSort}
               showEditLinkModal={openEditLinkModal}
