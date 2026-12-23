@@ -6,7 +6,7 @@ import { FolderStructure } from './components/FolderStructure';
 import { TagStructure } from './components/TagStructure';
 import { SearchResults } from './components/SearchResults';
 import { SaveSessionModal } from './components/SaveSessionModal';
-import { defaultFolderColor, findSavedLink, getBrowser, getCurrentTabInfo, getCurrentWindowTabs, getFullPathName, getStorageItem, linkToNewLink, openLinkUrl, openOptions, setStorageItem } from '../utils/utils';
+import { defaultFolderColor, findSavedLink, getBrowser, getCurrentTabInfo, getCurrentWindowTabs, getFullPathName, getStorageItem, linkToNewLink, openLinkUrl, openOptions, resolveDefaultFolder, setStorageItem } from '../utils/utils';
 import { DeleteFolderModal } from './components/DeleteFolderModal';
 import { AddFolderModal } from './components/AddFolderModal';
 import { Folder, Link, LinksByFolder, NewLink, SaveSessionRequest, SaveSessionResult, SessionTab, Tag } from '../utils/interfaces';
@@ -185,15 +185,12 @@ const Popup = () => {
     const foldersReady: Promise<Folder[]> = folders.length > 0
       ? Promise.resolve(folders)
       : getStorageItem('allFolders').then((cached: Folder[] | undefined) => cached ?? []);
-    Promise.all([getCurrentTabInfo(), foldersReady]).then(([tabinfo, availableFolders]) => {
-      const unorganized = availableFolders.find(
-        (folder) => folder.name === 'Unorganized',
-      );
+    Promise.all([getCurrentTabInfo(), foldersReady, getStorageItem('defaultFolderId')]).then(([tabinfo, availableFolders, defaultFolderId]) => {
       setNewLink({
         url: tabinfo.url,
         title: tabinfo.title || '',
         description: '',
-        collectionId: unorganized ? unorganized.id : availableFolders[0]?.id ?? 0,
+        collectionId: resolveDefaultFolder(availableFolders, defaultFolderId)?.id ?? 0,
         tags: [],
         id: 0,
       });

@@ -127,7 +127,9 @@ const createBaseChromeManifest = async (): Promise<ManifestChrome> => {
       },
       // `favicon` lets link rows read icons from Chrome's local favicon cache instead of a remote
       // icon service; it carries no install warning.
-      permissions: ['storage', 'alarms', 'tabs', 'activeTab', 'windows', 'favicon'],
+      // `contextMenus` carries none either. `notifications` would, and would disable the extension
+      // for existing users until they re-approve it, so right-click saves report on the badge.
+      permissions: ['storage', 'alarms', 'tabs', 'activeTab', 'windows', 'favicon', 'contextMenus'],
       // The user's Linkwarden instance can be at any address, so no fixed origin can be declared;
       // requested at runtime for that one origin when the host is saved in Options, which keeps
       // the install free of the "read and change all your data on all websites" warning.
@@ -187,6 +189,7 @@ const createBaseFirefoxManifest = async (): Promise<ManifestFirefox> => {
         'alarms',
         'activeTab',
         'tabs',
+        'contextMenus',
         '<all_urls>',
       ],
       commands: {

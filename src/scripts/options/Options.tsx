@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Eye, EyeOff, Save, RefreshCw, Keyboard, Check } from 'lucide-react';
-import { getBrowser, getStorageItem, setStorageItem } from '../utils/utils';
+import { getBrowser, getFullPathName, getStorageItem, setStorageItem } from '../utils/utils';
 import { ApiReturnType } from '../service-worker/bookmark-manager-service';
 import { Folder, LinksByFolder } from '../utils/interfaces';
 import { dropHostAccess, hostOriginPattern, requestHostAccess } from '../utils/hostPermission';
@@ -34,6 +34,9 @@ const Options = () => {
   const [linkSort, setLinkSort] = useState('name_ascending');
   const [folderSort, setFolderSort] = useState('name_ascending');
   const [openLinksInNewTab, setOpenLinksInNewTab] = useState(false);
+  const [folders, setFolders] = useState<Folder[]>([]);
+  // 0 = not chosen, which means Unorganized
+  const [defaultFolderId, setDefaultFolderId] = useState(0);
   const [savedIndicatorEnabled, setSavedIndicatorEnabled] = useState(true);
   const [savedIndicatorRefreshMinutes, setSavedIndicatorRefreshMinutes] = useState(10);
   const [theme, setTheme] = useState<ThemePreference>(DEFAULT_THEME_PREFERENCE);
@@ -58,6 +61,12 @@ const Options = () => {
     }).catch(ignore);
     getStorageItem('openNewTab').then((value) => {
       if (value) setOpenLinksInNewTab(value);
+    }).catch(ignore);
+    getStorageItem('allFolders').then((value) => {
+      if (value) setFolders(value);
+    }).catch(ignore);
+    getStorageItem('defaultFolderId').then((value) => {
+      if (value) setDefaultFolderId(value);
     }).catch(ignore);
     // unset (never saved before) should default to enabled, so only overwrite the default
     // when a value has actually been stored — unlike the booleans above, which default to off
@@ -106,12 +115,17 @@ const Options = () => {
       const granted = await requestHostAccess(host);
 
       const previousHost = await getStorageItem('host');
+      // folder ids belong to one instance; on another, the same id is some unrelated folder
+      const hostChanged = !!previousHost && hostOriginPattern(previousHost) !== origin;
+      const folderToSave = hostChanged ? 0 : defaultFolderId;
+      setDefaultFolderId(folderToSave);
 
       await setStorageItem('host', host);
       await setStorageItem('token', token);
       await setStorageItem('sortLinks', linkSort);
       await setStorageItem('sortFolders', folderSort);
       await setStorageItem('openNewTab', openLinksInNewTab);
+      await setStorageItem('defaultFolderId', folderToSave);
       await setStorageItem('savedIndicatorEnabled', savedIndicatorEnabled);
       await setStorageItem('savedIndicatorRefreshMinutes', savedIndicatorRefreshMinutes);
 
@@ -173,6 +187,7 @@ const Options = () => {
       }
       if (folders.data) {
         await setStorageItem('allFolders', folders.data);
+        setFolders(folders.data);
       }
 
       setStatus({isError: false, text: 'Data refreshed successfully.'});
@@ -183,6 +198,10 @@ const Options = () => {
       setTimeout(() => setStatus({isError: false, text: ''}), 8000);
     }
   };
+
+  const folderOptions = folders
+    .map((folder) => ({ id: folder.id, path: getFullPathName(folders, folder) }))
+    .sort((a, b) => a.path.localeCompare(b.path));
 
   const toggleShowToken = () => setShowToken(!showToken);
 
@@ -343,6 +362,30 @@ const Options = () => {
                 <option key="date_descending" value="date_descending">Date Descending</option>
                 <option key="none" value="none">None</option>
               </select>
+            </div>
+            <div>
+              <label
+                htmlFor="defaultFolder"
+                className={labelClassNames}
+              >
+                Default folder
+              </label>
+              <select
+                name="defaultFolder"
+                id="defaultFolder"
+                value={defaultFolderId}
+                onChange={(e) => setDefaultFolderId(Number(e.target.value))}
+                className={selectClass}
+              >
+                <option value={0}>Not set (use Unorganized)</option>
+                {folderOptions.map((folder) => (
+                  <option key={folder.id} value={folder.id}>{folder.path}</option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-muted">
+                Where right-click saves go, and the folder Add link starts with.
+                {folders.length === 0 && ' Save your settings and press Refresh Data to list your folders.'}
+              </p>
             </div>
             <div className='flex space-x-4 pt-4'>
               <input

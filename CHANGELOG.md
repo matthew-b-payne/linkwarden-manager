@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 
+## [Unreleased]
+
+### Added
+
+- **Search filters**: `tag:`, `in:` (folder, including subfolders) and `site:`, combinable
+  with each other and with plain text; quote names with spaces. Matching text is highlighted.
+- **Right-click menus**: save the page, a link, or selected text as a note without opening
+  the popup. The toolbar badge reports the outcome. A page that is already saved is not
+  duplicated; selected text is added to its notes instead. Needs the `contextMenus`
+  permission, which has no install warning.
+- **Default folder** option, used by right-click saves and as Add link's starting folder.
+
+### Changed
+
+- The link and folder dialogs have titles, matching label sizes and roomier spacing.
+- The "not configured" and "grant access" screens fill the popup and say what the extension
+  does.
+
 ## [1.1.3] - 2026-10-18
 
 ### Fixed

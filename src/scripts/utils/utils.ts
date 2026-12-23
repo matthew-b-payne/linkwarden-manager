@@ -114,6 +114,14 @@ export function openOptions() {
   getBrowser().runtime.openOptionsPage();
 }
 
+// Where a link goes when nobody picked a folder: the one chosen in Options, else Linkwarden's own
+// "Unorganized". An unset id, or that of a deleted folder, falls through.
+export function resolveDefaultFolder(folders: Folder[], defaultFolderId: number | undefined): Folder | undefined {
+  return folders.find((folder) => folder.id === defaultFolderId)
+    ?? folders.find((folder) => folder.name === 'Unorganized')
+    ?? folders[0];
+}
+
 export function getParentFolder(allFolders: Folder[], targetFolder: Folder) {
   return allFolders.filter((parent) => parent.id === targetFolder.parentId)[0];
 }

@@ -17,7 +17,7 @@ Everything the Developer Dashboard asks for, prepared. Package: `extension.zip`
 | Name | Linkwarden Manager (Unofficial) |
 | Version | 1.1.3 |
 | Manifest | v3 |
-| Permissions | `storage`, `alarms`, `tabs`, `activeTab`, `windows` |
+| Permissions | `storage`, `alarms`, `tabs`, `activeTab`, `windows`, `favicon`, `contextMenus` |
 | Host permissions | none declared; `optional_host_permissions: *://*/*`, requested at runtime for the single origin the user configures |
 | Content scripts | none |
 | Remote code | none (no `eval`, no CDN scripts; all JS is bundled) |
@@ -61,6 +61,9 @@ re-versioned for listing copy.
 > • Search titles, URLs, notes and tag names across the whole library from the popup
 > • Save the current tab with Ctrl+Shift+S — the popup opens pre-filled, so you still
 >   pick the collection, tags and notes before anything is saved
+> • Narrow a search with tag:, in: and site: filters
+> • Right-click a page, a link or selected text to save it to your default collection
+>   without opening the popup
 > • Know whether the page you are on is already saved: the toolbar icon badges it,
 >   kept current by a background refresh you can tune or turn off
 > • Move a link by dragging it onto another collection — hover a closed collection and
@@ -112,6 +115,9 @@ re-versioned for listing copy.
   window.
 - **favicon** — Show site icons beside saved links from the browser's own favicon
   cache, so no third-party icon service needs to be contacted.
+- **contextMenus** — Add right-click items that save the current page, a link, or the
+  selected text (as the link's note) to the user's Linkwarden. The URL or selection is
+  received from the browser only when the user clicks one of these items.
 - **alarms** — Refresh the cached link list on an interval (default 10 minutes,
   configurable and disableable) so the "already saved" badge is accurate without
   the popup being opened.
@@ -123,7 +129,8 @@ re-versioned for listing copy.
   `https://linkwarden.example.com/*`) and nothing else, and drops the previous
   origin if the host is changed. It is used exclusively for `fetch` calls to that
   host's `/api/v1/*` endpoints. The extension registers no content scripts and
-  never reads page content.
+  never reads page content; the only page text it receives is a selection the user
+  chooses to save from the right-click menu.
 
 ## Data usage disclosure
 
@@ -133,6 +140,8 @@ Declare **collected**:
 - *Web history* — URLs/titles of tabs the user chooses to save, and the cached
   list of their saved links used for the "already saved" badge (stored locally,
   sent only to their host).
+- *Website content* — text the user selects and saves from the right-click menu, and the
+  notes on their saved links (sent only to their host).
 
 Certify all three:
 - not sold to third parties,

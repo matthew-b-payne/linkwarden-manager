@@ -8,6 +8,7 @@ export interface BookmarkManagerService {
     fetchAllLinksFromAllFolders(): Promise<ApiReturnType<LinksByFolder>>;
     fetchFolders(): Promise<ApiReturnType<Folder[]>>;
     fetchLinks(collectionId: number): Promise<ApiReturnType<Link[]>>;
+    fetchLink(linkId: number): Promise<ApiReturnType<Link>>;
     fetchTags(): Promise<ApiReturnType<Tag[]>>;
     saveLink(link: NewLink): Promise<ApiReturnType<unknown>>;
     saveSession(req: SaveSessionRequest): Promise<ApiReturnType<SaveSessionResult>>;
