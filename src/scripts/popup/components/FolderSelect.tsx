@@ -73,7 +73,7 @@ export const FolderSelect = ({
 
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-medium mb-1">
+      <label htmlFor={id} className="block text-xs font-medium mb-1">
         {label}
       </label>
       {allowCreate && onCreateFolder ? (

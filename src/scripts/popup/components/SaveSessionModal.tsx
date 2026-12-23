@@ -62,9 +62,9 @@ export const SaveSessionModal = ({
 
   return (
     <div className="fixed inset-0 bg-overlay-scrim flex items-center justify-center p-1">
-      <div className="rounded-lg w-full max-w-md bg-surface text-base-content">
+      <div role="dialog" aria-modal="true" aria-labelledby="dialog-title" className="rounded-lg w-full max-w-md bg-surface text-base-content">
         <form onSubmit={handleSubmit} onKeyDown={preventEnterSubmitFromOpenSelect} className="p-3">
-          <h2 className="text-sm font-semibold mb-3">Save all tabs ({tabs.length})</h2>
+          <h2 id="dialog-title" className="text-sm font-semibold mb-3">Save all tabs ({tabs.length})</h2>
 
           {status === 'done' ? (
             <div className="space-y-3">

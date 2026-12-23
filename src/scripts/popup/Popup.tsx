@@ -12,6 +12,7 @@ import { AddFolderModal } from './components/AddFolderModal';
 import { Folder, Link, LinksByFolder, NewLink, SaveSessionRequest, SaveSessionResult, SessionTab, Tag } from '../utils/interfaces';
 import { ApiReturnType } from '../service-worker/bookmark-manager-service';
 import { ResizeGrip } from './components/ResizeGrip';
+import { SetupScreen } from './components/SetupScreen';
 import { applyDocumentSize, MODAL_MIN_HEIGHT, PopupSize, readPopupSize, resendDocumentSize, savePopupSize } from './popupSize';
 import { hasHostAccess, hostOriginPattern, requestHostAccess } from '../utils/hostPermission';
 import { firstResultUrl, focusFirstItem, moveFocus } from './listNavigation';
@@ -59,7 +60,8 @@ const Popup = () => {
     tags: [],
   });
   const [allTags, setAllTags] = useState<Tag[]>([]);
-  const [hasValidConfiguration, setHasValidConfiguration] = useState(false);
+  // undefined until the background has answered, so the setup screen doesn't flash on every open
+  const [hasValidConfiguration, setHasValidConfiguration] = useState<boolean | undefined>(undefined);
   const [configuredHost, setConfiguredHost] = useState<string | undefined>(undefined);
   // undefined until the permission has actually been read, so the popup doesn't flash the
   // "grant access" screen at users who granted it long ago
@@ -114,7 +116,9 @@ const Popup = () => {
     let timerId;
     console.log('Popup Loaded');
 
-    getBrowser().runtime.sendMessage({action: 'hasValidConfiguration'}).then(setHasValidConfiguration);
+    getBrowser().runtime.sendMessage({action: 'hasValidConfiguration'})
+      .then((isValid: boolean) => setHasValidConfiguration(!!isValid))
+      .catch(() => setHasValidConfiguration(false));
     getStorageItem('host').then((storedHost: string | undefined) => {
       setConfiguredHost(storedHost);
       return hasHostAccess(storedHost).then(setHasAccess);
@@ -705,22 +709,16 @@ const Popup = () => {
     }
   };
 
+  if (hasValidConfiguration === undefined) {
+    return <div className="h-full bg-base-200" />;
+  }
+
   if (hasValidConfiguration && hasAccess === false) {
     return (
-      <div className="w-96 p-6 text-center bg-base-200 text-base-content">
-        <div className="text-base font-medium">Allow access to your Linkwarden</div>
-        <p className="mt-2 text-sm text-muted">
-          The extension needs permission to reach {hostOriginPattern(configuredHost) ?? 'your instance'}.
-          It is never used for any other site.
-        </p>
-        <button
-          type="button"
-          onClick={grantHostAccess}
-          className="mt-4 px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-primary-content text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary"
-        >
-          Grant access
-        </button>
-      </div>
+      <SetupScreen title="Allow access to your Linkwarden" actionLabel="Grant access" onAction={grantHostAccess}>
+        The extension needs permission to reach {hostOriginPattern(configuredHost) ?? 'your instance'}.
+        It is never used for any other site.
+      </SetupScreen>
     );
   }
 
@@ -881,6 +879,7 @@ const Popup = () => {
         </div>
         {showAddLinkModal && (
           <AddLinkModal
+            heading="Add link"
             newLink={newLink}
             allTags={allTags}
             allFolders={folders}
@@ -897,6 +896,7 @@ const Popup = () => {
         )}
         {showEditLinkModal && (
           <AddLinkModal
+            heading="Edit link"
             newLink={newLink}
             allTags={allTags}
             allFolders={folders}
@@ -910,6 +910,7 @@ const Popup = () => {
         )}
         {showAddFolderModal && (
           <AddFolderModal
+            heading="New folder"
             newFolder={newFolder}
             allFolders={folders}
             handleNewFolderChange={handleNewFolderChange}
@@ -926,6 +927,7 @@ const Popup = () => {
         )}
         {showEditFolderModal && (
           <AddFolderModal
+            heading="Edit folder"
             newFolder={newFolder}
             allFolders={folders}
             handleNewFolderChange={handleNewFolderChange}
@@ -948,17 +950,10 @@ const Popup = () => {
   }
   else {
     return (
-    <div style={{textAlign:"center"}} className="w-96 p-4 bg-base-200 text-base-content">
-      <div style={{fontSize:"16px"}}>Please configure the extension first!</div>
-      <br></br>
-      <button
-        type="button"
-        onClick={openOptions}
-        className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-primary-content text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary"
-      >
-        Open Options
-      </button>
-    </div>
+      <SetupScreen title="Connect your Linkwarden" actionLabel="Open Options" onAction={openOptions}>
+        Browse, search and save to your Linkwarden library from the toolbar. To start, enter your
+        instance's address and an API token in Options.
+      </SetupScreen>
     );
   }
 };

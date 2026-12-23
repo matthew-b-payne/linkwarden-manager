@@ -15,7 +15,7 @@ export const DEFAULT_POPUP_SIZE: PopupSize = { width: 500, height: 560 };
 
 // Modals are `fixed inset-0`, so the popup viewport has to stay tall enough to hold one even if
 // the user shrank the tree below that.
-export const MODAL_MIN_HEIGHT = 500;
+export const MODAL_MIN_HEIGHT = 560;
 
 const STORAGE_KEY = 'popupSize';
 
