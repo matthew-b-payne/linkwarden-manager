@@ -7,6 +7,10 @@ import { defaultFolderColor, OPEN_ALL_CONFIRM_THRESHOLD } from '@/scripts/utils/
 import { IconWeight } from '@phosphor-icons/react';
 import FolderIcon from './FolderIcon';
 
+// Folder-row action buttons: hidden until the row is hovered or anything in it has keyboard focus,
+// so tabbing reveals them too. Each button adds its own hover colour.
+const actionButtonClass = 'text-muted bg-base-300/90 rounded-sm opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-opacity duration-200';
+
 interface Props {
   folder: FolderInterface;
   openFolders: Set<number>;
@@ -151,11 +155,35 @@ export const FolderItem = ({
     }
   };
 
+  // Enter/Space toggle the folder and Right/Left open/close it (the usual tree keys), but only
+  // when the row itself has focus: the action buttons inside it handle their own keys, and those
+  // events bubble up here. Up/Down are handled by the list as a whole (listNavigation.ts).
+  const onRowKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) {
+      return;
+    }
+    const toggle =
+      event.key === 'Enter' || event.key === ' ' ||
+      (event.key === 'ArrowRight' && !isOpen) ||
+      (event.key === 'ArrowLeft' && isOpen);
+    if (toggle) {
+      event.preventDefault();
+      toggleFolder(folder.id);
+    }
+  };
+
   return (
     <div className="mb-2">
       <div
-        className={`flex items-center p-2 rounded-md cursor-pointer relative group transition-colors duration-200 ${isDropTarget ? 'bg-surface-hover ring-2 ring-inset ring-primary' : 'bg-surface hover:bg-surface-hover'}`}
+        className={`flex items-center p-2 rounded-md cursor-pointer relative group transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary ${isDropTarget ? 'bg-surface-hover ring-2 ring-inset ring-primary' : 'bg-surface hover:bg-surface-hover'}`}
+        role="button"
+        tabIndex={0}
+        aria-expanded={isOpen}
+        aria-label={`${folder.name} folder`}
+        data-nav-row
+        data-nav-item
         onClick={() => toggleFolder(folder.id)}
+        onKeyDown={onRowKeyDown}
         onDragEnter={onDragEnter}
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
@@ -177,7 +205,8 @@ export const FolderItem = ({
           <FallbackIcon isOpen={isOpen} />
         }
 
-        <span className="flex-grow text-sm truncate">{folder.name}</span>
+        {/* reserve room for the hover/focus action buttons so they don't cover a long name */}
+        <span className={`flex-grow text-sm truncate ${canShowOverlayButtons ? 'group-hover:pr-28 group-focus-within:pr-28' : ''}`}>{folder.name}</span>
         <ChevronRight
           size={20}
           className={`text-muted transform transition-transform ${isOpen ? 'rotate-90' : ''}`}
@@ -186,8 +215,9 @@ export const FolderItem = ({
           <div className='absolute top-0 right-[20px] z-10 h-full flex mr-4'>
             <div className='m-auto space-x-2'>
               <button
-                className="text-muted bg-base-300/90 hover:text-success opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                className={`${actionButtonClass} hover:text-success`}
                 title="Open all links in a new window"
+                aria-label={`Open all links in ${folder.name} in a new window`}
                 onClick={(e) => {
                   e.stopPropagation();
                   const count = links?.length ?? 0;
@@ -201,8 +231,9 @@ export const FolderItem = ({
                 <FolderOutput size={20} />
               </button>
               <button
-                className="text-muted bg-base-300/90 hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                className={`${actionButtonClass} hover:text-primary`}
                 title="New subfolder"
+                aria-label={`New subfolder in ${folder.name}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   showAddSubfolderModal(folder);
@@ -211,8 +242,9 @@ export const FolderItem = ({
                 <FolderPlus size={20} />
               </button>
               <button
-                className="text-muted bg-base-300/90 hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                className={`${actionButtonClass} hover:text-primary`}
                 title="Edit folder"
+                aria-label={`Edit folder ${folder.name}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   showEditFolderModal(folder);
@@ -221,8 +253,9 @@ export const FolderItem = ({
                 <Edit3 size={20} />
               </button>
               <button
-                className="text-muted bg-base-300/90 hover:text-danger opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                className={`${actionButtonClass} hover:text-danger`}
                 title="Delete folder"
+                aria-label={`Delete folder ${folder.name}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   showDeleteFolderModal(folder);

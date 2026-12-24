@@ -5,6 +5,7 @@ import { FolderSelect } from './FolderSelect';
 import { preventEnterSubmitFromOpenSelect } from './formKeyboard';
 
 interface Props {
+  heading: string;
   newFolder: Folder;
   allFolders: Folder[];
   handleNewFolderChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export const AddFolderModal = ({
+  heading,
   newFolder,
   allFolders,
   handleNewFolderChange,
@@ -43,11 +45,12 @@ export const AddFolderModal = ({
 
   return (
     <div className="fixed inset-0 bg-overlay-scrim flex items-center justify-center p-1">
-      <div className="rounded-lg w-full max-w-md bg-surface text-base-content">
-        <form onSubmit={saveNewFolder} onKeyDown={preventEnterSubmitFromOpenSelect} className="p-1">
-          <div className="space-y-4">
+      <div role="dialog" aria-modal="true" aria-labelledby="dialog-title" className="rounded-lg w-full max-w-md bg-surface text-base-content">
+        <form onSubmit={saveNewFolder} onKeyDown={preventEnterSubmitFromOpenSelect} className="p-3">
+          <h2 id="dialog-title" className="text-sm font-semibold mb-3">{heading}</h2>
+          <div className="space-y-3">
             <div>
-              <label htmlFor="name" className="block text-sm font-medium mb-1">
+              <label htmlFor="name" className="block text-xs font-medium mb-1">
                 Name
               </label>
               <input
@@ -80,17 +83,17 @@ export const AddFolderModal = ({
               />
             )}
           </div>
-          <div className="mt-1 flex justify-end space-x-3">
+          <div className="mt-3 flex justify-end space-x-3">
             <button
               type="button"
               onClick={closeAddFolderModal}
-              className="px-1 py-1 border rounded-md text-sm font-medium border-border text-base-content hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary"
+              className="px-3 py-1 border rounded-md text-sm font-medium border-border text-base-content hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-1 py-1 border border-transparent rounded-md shadow-sm text-sm font-medium text-primary-content bg-primary hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary"
+              className="px-3 py-1 border border-transparent rounded-md shadow-sm text-sm font-medium text-primary-content bg-primary hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary"
             >
               Save
             </button>

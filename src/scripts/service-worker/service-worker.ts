@@ -3,6 +3,7 @@ import { getActionApi, getBrowser, getStorageItem, getStorageItems, normalizeUrl
 import { hasHostAccess, hostOriginPattern } from '../utils/hostPermission';
 import { LinksByFolder, NewLink, SaveSessionRequest } from '../utils/interfaces';
 import { ApiReturnType, BookmarkManagerService } from './bookmark-manager-service';
+import { createContextMenus, MenuClickInfo, readMenuClick, saveFromMenu } from './context-menus';
 
 console.log('Background Service Worker Loaded');
 
@@ -30,7 +31,8 @@ type ApiRequest =
   | { action: 'updateFolder'; id: number; name: string; parentId: number }
   | { action: 'deleteFolder'; id: number };
 
-async function handleApiAction(request: ApiRequest): Promise<ApiReturnType<unknown>> {
+// The API client for the configured instance, or the reason there can't be one yet.
+async function getService(): Promise<ApiReturnType<BookmarkManagerService>> {
   const { host, token } = await getCredentials();
   if (!host || !token) {
     console.warn('Tried to call Linkwarden API with invalid credentials');
@@ -46,7 +48,15 @@ async function handleApiAction(request: ApiRequest): Promise<ApiReturnType<unkno
     };
   }
 
-  const service: BookmarkManagerService = new LinkwardenService(host, token);
+  return { success: true, data: new LinkwardenService(host, token) };
+}
+
+async function handleApiAction(request: ApiRequest): Promise<ApiReturnType<unknown>> {
+  const connection = await getService();
+  if (connection.success === false) {
+    return connection;
+  }
+  const service = connection.data;
   switch (request.action) {
     case 'fetchAllLinksFromAllFolders':
       return service.fetchAllLinksFromAllFolders();
@@ -115,12 +125,15 @@ async function getSavedUrlSet(): Promise<Set<string>> {
   return new Set(Object.values(linksByFolder).flat().map((link) => normalizeUrlForComparison(link.url)));
 }
 
+// Tabs whose badge is currently reporting on a right-click save; normal badge updates wait.
+const reportingTabs = new Set<number>();
+
 // Single choke point for every badge write (tab events, bulk refresh, background sync) so the
 // on/off preference only has to be checked in one place: disabled always clears the badge,
 // which also self-heals any badge left over from before the user turned the feature off.
 async function updateBadgeForTab(tabId: number, url: string | undefined, savedUrls: Set<string>) {
   const action = getActionApi();
-  if (!action) {
+  if (!action || reportingTabs.has(tabId)) {
     return;
   }
   const { enabled } = await getSavedIndicatorPreferences();
@@ -281,6 +294,64 @@ getBrowser().commands.onCommand.addListener(async (command: string) => {
     await setStorageItem('pendingAddLink', false);
     flashErrorBadge();
   }
+});
+
+void createContextMenus().catch((error) => console.warn('Could not create the right-click menus: ', error));
+
+async function setTabReport(tabId: number, text: string, color: string, title: string) {
+  const action = getActionApi();
+  // the tab may be closed or navigating by now, which must not turn into a failed save
+  await Promise.all([
+    action.setBadgeText({ text, tabId }),
+    action.setBadgeBackgroundColor({ color, tabId }),
+    action.setTitle({ title, tabId }),
+  ]).catch(() => undefined);
+}
+
+// These saves show no dialog, so the toolbar badge is the feedback: "…" while saving, then a
+// checkmark, or "!" with the reason in the icon's tooltip.
+getBrowser().contextMenus.onClicked.addListener(async (info: MenuClickInfo, tab?: { id?: number; url?: string; title?: string }) => {
+  const save = readMenuClick(info, tab);
+  if (!save) {
+    return;
+  }
+  const { host, token } = await getCredentials();
+  if (!host || !token) {
+    getBrowser().runtime.openOptionsPage();
+    return;
+  }
+
+  const tabId = tab?.id;
+  if (tabId != null) {
+    reportingTabs.add(tabId);
+    await setTabReport(tabId, '…', '#64748b', 'Saving to Linkwarden…');
+  }
+  let result: ApiReturnType<string>;
+  try {
+    const connection = await getService();
+    result = connection.success === false ? connection : await saveFromMenu(connection.data, save);
+  } catch (error) {
+    result = { success: false, data: error instanceof Error ? error.message : String(error) };
+  }
+  if (result.success === false) {
+    console.error('Right-click save failed: ', result.data);
+  }
+  if (tabId == null) {
+    return;
+  }
+  if (result.success === false) {
+    await setTabReport(tabId, '!', '#dc2626', `Not saved to Linkwarden: ${result.data}`);
+    // no timeout, so there is time to read the reason: the next badge update replaces it
+    reportingTabs.delete(tabId);
+    return;
+  }
+  await setTabReport(tabId, '\u2713', SAVED_BADGE_COLOR, result.data);
+  setTimeout(() => {
+    reportingTabs.delete(tabId);
+    Promise.all([getBrowser().tabs.get(tabId), getSavedUrlSet()])
+      .then(([current, savedUrls]) => updateBadgeForTab(tabId, current.url, savedUrls))
+      .catch(() => undefined);
+  }, 3000);
 });
 
 // `runtime.onMessage` delivers whatever a sender passed, so read `action` defensively before

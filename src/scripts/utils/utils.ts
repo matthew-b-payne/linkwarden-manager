@@ -1,4 +1,4 @@
-import { Folder } from "./interfaces";
+import { Folder, Link, NewLink } from "./interfaces";
 
 export interface TabInfo {
   url: string;
@@ -32,6 +32,38 @@ export function normalizeUrlForComparison(url: string): string {
   } catch {
     return url;
   }
+}
+
+// The cached link saved under this URL, if any, matched the same way as the toolbar's
+// "already saved" badge so the popup and the badge never disagree.
+export function findSavedLink(links: Link[], url: string | undefined): Link | undefined {
+  if (!url || !/^https?:\/\//.test(url)) {
+    return undefined;
+  }
+  const target = normalizeUrlForComparison(url);
+  return links.find((link) => normalizeUrlForComparison(link.url) === target);
+}
+
+// Opens a saved link the way a click on its row does: in a new tab when asked to, otherwise in
+// place of the current tab.
+export function openLinkUrl(url: string, newTab: boolean) {
+  if (newTab) {
+    getBrowser().tabs.create({ url });
+  } else {
+    getBrowser().tabs.update({ url });
+  }
+}
+
+// The edit dialog's shape for a cached link.
+export function linkToNewLink(link: Link): NewLink {
+  return {
+    id: link.id,
+    url: link.url,
+    title: link.name,
+    description: link.description || '',
+    collectionId: link.folder.id,
+    tags: link.tags.map((tag) => tag.name),
+  };
 }
 
 export function getBrowser() {
@@ -82,15 +114,41 @@ export function openOptions() {
   getBrowser().runtime.openOptionsPage();
 }
 
+// Where a link goes when nobody picked a folder: the one chosen in Options, else Linkwarden's own
+// "Unorganized". An unset id, or that of a deleted folder, falls through.
+export function resolveDefaultFolder(folders: Folder[], defaultFolderId: number | undefined): Folder | undefined {
+  return folders.find((folder) => folder.id === defaultFolderId)
+    ?? folders.find((folder) => folder.name === 'Unorganized')
+    ?? folders[0];
+}
+
 export function getParentFolder(allFolders: Folder[], targetFolder: Folder) {
   return allFolders.filter((parent) => parent.id === targetFolder.parentId)[0];
 }
 
 export function getFullPathName(allFolders: Folder[], targetFolder: Folder) {
-	if(!!targetFolder.parentId) {
-		return `${getFullPathName(allFolders, getParentFolder(allFolders, targetFolder))}/${targetFolder.name}`;
-	}
-	return targetFolder.name;
+	// the parent can be missing from the list, e.g. for a subcollection shared without its parent
+	const parent = targetFolder.parentId ? getParentFolder(allFolders, targetFolder) : undefined;
+	return parent ? `${getFullPathName(allFolders, parent)}/${targetFolder.name}` : targetFolder.name;
+}
+
+// Site icon for a saved link, served by Chrome's own favicon cache (the MV3 `favicon` permission):
+// nothing leaves the browser, unlike a third-party icon service, which would learn the hostname of
+// every link the popup renders. Firefox has no equivalent, so it gets null and callers draw a
+// generic icon. Sites never visited in this browser come back as Chrome's default globe.
+export function faviconUrl(pageUrl: string): string | null {
+  try {
+    const browserApi = getBrowser();
+    if (!browserApi.runtime.getManifest().permissions?.includes('favicon')) {
+      return null;
+    }
+    const url = new URL(browserApi.runtime.getURL('/_favicon/'));
+    url.searchParams.set('pageUrl', pageUrl);
+    url.searchParams.set('size', '32');
+    return url.toString();
+  } catch {
+    return null;
+  }
 }
 
 export const defaultFolderColor = '#0ea5e9';

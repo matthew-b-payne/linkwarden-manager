@@ -27,12 +27,12 @@ archiving and bookmark sync.
 | | Official extension | **Linkwarden Manager** |
 |---|---|---|
 | The popup is | an Add Link form for the current tab | a browser for your whole library |
-| Save current page | Yes (+ context menu, omnibox `lk`, `Ctrl+Shift+F`) | Yes (+ `Ctrl+Shift+S`, pre-filled) |
+| Save current page | Yes (+ context menu, omnibox `lk`, `Ctrl+Shift+F`) | Yes (+ right-click menu, `Ctrl+Shift+S`, pre-filled) |
 | Screenshot / archive upload | **Yes** | — |
 | Sync browser bookmarks | **Yes** (experimental) | — |
 | Sign in with | username + password, or API key | host + API key |
 | Browse the collection tree | — | **Yes** (icons + colours from your instance) |
-| Search your library from the popup | — | **Yes** (title, URL, notes, tag names) |
+| Search your library from the popup | — | **Yes** (title, URL, notes, tag names; `tag:` / `in:` / `site:` filters) |
 | Tag browse with counts and dates | — | **Yes** |
 | Edit / delete existing links | — (its edit/delete calls only serve bookmark sync) | **Yes** |
 | Drag links between collections | — | **Yes** (spring-loaded folders) |
@@ -77,7 +77,8 @@ archiving and bookmark sync.
 ### Library in the popup
 - **Folder tree** with expand/collapse, colors, and icons from Linkwarden
 - **Tags pane** — multi-column cards, link counts, latest date, compact name filter
-- **Search** across title, URL, notes, and tag names
+- **Search** across title, URL, notes, and tag names, with matches highlighted
+- **Search filters** — `tag:rust`, `in:Development` (includes subfolders), `site:github.com`; combine them with each other and with plain text, and quote names with spaces: `in:"Reading List"`
 - Cached locally for snappy open; refresh on demand or on an interval
 
 ### Real CRUD (not view-only)
@@ -89,6 +90,7 @@ archiving and bookmark sync.
 
 ### Power-user flows
 - **Keyboard shortcut** to save the current tab (default `Ctrl+Shift+S` / `⌘⇧S`)
+- **Right-click to save** a page, a link, or selected text as a note, into a default folder you choose in Options. The toolbar icon shows a checkmark, or `!` with the reason in its tooltip. Nothing is saved twice: selecting text on a page you already saved adds it to that link's notes
 - **Save all tabs** in the window as a session (new folder, nest under `Sessions`, or existing folder + tags)
 - **Open all links** in a folder or tag in a new window
 - **Already-saved badge** on the toolbar icon, with configurable background refresh
@@ -134,7 +136,7 @@ Output lands in `dist/`.
 Open the extension **Options** and set:
 - **Host** — e.g. `https://cloud.linkwarden.app` or your self-hosted URL  
 - **API Token** — from Linkwarden settings  
-- Optional: appearance (Light / Dark / System + accent colour), sort order, open-in-new-tab, badge refresh interval, keyboard shortcut link
+- Optional: appearance (Light / Dark / System + accent colour), sort order, default folder, open-in-new-tab, badge refresh interval, keyboard shortcut link
 
 On Chrome, saving prompts once for access to the host you entered — the extension
 ships with no site access at all and asks only for that origin.
@@ -146,11 +148,13 @@ ships with no site access at all and asks only for that origin.
 | Goal | How |
 |---|---|
 | Jump the library | Open popup → search, or **Folders** / **Tags** tabs |
+| Narrow a search | `tag:`, `in:` (folder) and `site:`, e.g. `borrow tag:rust site:rust-lang.org` |
 | Filter tags | Tags pane → compact **Filter tags…** (space/comma = OR) |
 | Nest a folder | Add folder → name `Parent/Child` (reuses existing parent segments) |
 | Reorganize links | Drag a link onto another folder row (hold over a closed folder to open it) |
 | Make the popup bigger | Drag the grip in its bottom-left corner (double-click to reset) |
-| Save without opening popup | `Ctrl+Shift+S` / `⌘⇧S` (customize in browser shortcut settings) |
+| Save without opening popup | Right-click the page, a link or selected text |
+| Open the save dialog from the keyboard | `Ctrl+Shift+S` / `⌘⇧S` (customize in browser shortcut settings) |
 | Bulk-save a research window | **Save all tabs** → session folder + tags |
 | Spot duplicates | Enable **already saved** badge in Options |
 
@@ -177,11 +181,10 @@ Verified against its source, not guessed:
 | Official-only | Where | Verdict here |
 |---|---|---|
 | **Full-page screenshot upload** — hides scrollbars, neutralises fixed elements, scrolls and stitches through a canvas, then POSTs to `/api/v1/archives/<id>?format=0` | `src/@/lib/screenshot.ts` | The one real capability gap. Browser-side capture reaches pages behind a login that your server cannot fetch. Worth adding. |
-| **Right-click menus** — "Add link to Linkwarden" on page/selection/link/image/video/audio, and "Save all tabs to Linkwarden" | `src/pages/Background/index.ts` | Cheap to add (`contextMenus`, no new warning) and saves a popup trip. Wanted. |
+| **Right-click on images, video and audio**, and "Save all tabs to Linkwarden" in the same menu | `src/pages/Background/index.ts` | Page, link and selection are covered here; saving all tabs is in the popup. |
 | **Omnibox keyword `lk`** | same | It only filters the links *it* saved, from its own cache. We already cache the whole library, so ours could search everything. Wanted. |
 | **Browser-bookmark sync** (`syncBookmarks`, experimental) | `src/@/lib/cache.ts` | Its own `bookmarks.onCreated/onChanged/onRemoved` listeners are commented out, so live sync is inert. Not planned. |
 | **Username + password sign-in** (`/api/v1/session`) as well as API key | `src/@/lib/auth/auth.ts` | Not planned — an API token is revocable and worth less if leaked. |
-| **Default collection** setting, used to prefill and for silent saves | `configSchema` | Only matters once silent saves exist; comes with the context menu. |
 | **Safari build** (Xcode project + `manifest.safari.json`) | `safari/` | Out of scope. |
 
 ### Not a goal

@@ -1,19 +1,22 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { Search, Plus, RefreshCcw, FolderPlus, Settings, SquareStack, Folder as FolderIcon, Tag as TagIcon } from 'lucide-react';
+import { Search, Plus, RefreshCcw, FolderPlus, Settings, SquareStack, Folder as FolderIcon, Tag as TagIcon, CircleCheck } from 'lucide-react';
 import { BarLoader } from 'react-spinners';
 import { AddLinkModal } from './components/AddLinkModal';
 import { FolderStructure } from './components/FolderStructure';
 import { TagStructure } from './components/TagStructure';
 import { SearchResults } from './components/SearchResults';
 import { SaveSessionModal } from './components/SaveSessionModal';
-import { defaultFolderColor, getBrowser, getCurrentTabInfo, getCurrentWindowTabs, getStorageItem, openOptions, setStorageItem } from '../utils/utils';
+import { defaultFolderColor, findSavedLink, getBrowser, getCurrentTabInfo, getCurrentWindowTabs, getFullPathName, getStorageItem, linkToNewLink, openLinkUrl, openOptions, resolveDefaultFolder, setStorageItem } from '../utils/utils';
 import { DeleteFolderModal } from './components/DeleteFolderModal';
 import { AddFolderModal } from './components/AddFolderModal';
 import { Folder, Link, LinksByFolder, NewLink, SaveSessionRequest, SaveSessionResult, SessionTab, Tag } from '../utils/interfaces';
 import { ApiReturnType } from '../service-worker/bookmark-manager-service';
 import { ResizeGrip } from './components/ResizeGrip';
+import { SetupScreen } from './components/SetupScreen';
 import { applyDocumentSize, MODAL_MIN_HEIGHT, PopupSize, readPopupSize, resendDocumentSize, savePopupSize } from './popupSize';
 import { hasHostAccess, hostOriginPattern, requestHostAccess } from '../utils/hostPermission';
+import { firstResultUrl, focusFirstItem, moveFocus } from './listNavigation';
+import { hasCriteria, matchesQuery, parseSearchQuery } from './searchQuery';
 
 type BrowseMode = 'folders' | 'tags';
 
@@ -57,7 +60,8 @@ const Popup = () => {
     tags: [],
   });
   const [allTags, setAllTags] = useState<Tag[]>([]);
-  const [hasValidConfiguration, setHasValidConfiguration] = useState(false);
+  // undefined until the background has answered, so the setup screen doesn't flash on every open
+  const [hasValidConfiguration, setHasValidConfiguration] = useState<boolean | undefined>(undefined);
   const [configuredHost, setConfiguredHost] = useState<string | undefined>(undefined);
   // undefined until the permission has actually been read, so the popup doesn't flash the
   // "grant access" screen at users who granted it long ago
@@ -65,6 +69,8 @@ const Popup = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
   const isLoadingRef = useRef(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const setLoading = useCallback((value: boolean) => {
     isLoadingRef.current = value;
     setIsLoading(value);
@@ -110,7 +116,9 @@ const Popup = () => {
     let timerId;
     console.log('Popup Loaded');
 
-    getBrowser().runtime.sendMessage({action: 'hasValidConfiguration'}).then(setHasValidConfiguration);
+    getBrowser().runtime.sendMessage({action: 'hasValidConfiguration'})
+      .then((isValid: boolean) => setHasValidConfiguration(!!isValid))
+      .catch(() => setHasValidConfiguration(false));
     getStorageItem('host').then((storedHost: string | undefined) => {
       setConfiguredHost(storedHost);
       return hasHostAccess(storedHost).then(setHasAccess);
@@ -176,15 +184,17 @@ const Popup = () => {
   }, [loadAllLinks]);
 
   const openAddLinkModal = useCallback(() => {
-    getCurrentTabInfo().then((tabinfo) => {
-      const unorganized = folders.find(
-        (folder) => folder.name === 'Unorganized',
-      );
+    // The add_current_tab shortcut opens this on mount, before the cached folder list has reached
+    // state; read the cache directly then, or the link would default to "no folder" (id 0).
+    const foldersReady: Promise<Folder[]> = folders.length > 0
+      ? Promise.resolve(folders)
+      : getStorageItem('allFolders').then((cached: Folder[] | undefined) => cached ?? []);
+    Promise.all([getCurrentTabInfo(), foldersReady, getStorageItem('defaultFolderId')]).then(([tabinfo, availableFolders, defaultFolderId]) => {
       setNewLink({
         url: tabinfo.url,
         title: tabinfo.title || '',
         description: '',
-        collectionId: unorganized ? unorganized.id : folders[0]?.id ?? 0,
+        collectionId: resolveDefaultFolder(availableFolders, defaultFolderId)?.id ?? 0,
         tags: [],
         id: 0,
       });
@@ -208,6 +218,8 @@ const Popup = () => {
       }
     });
   }, [openAddLinkModal]);
+  // parentId preselects the parent in the dialog: 0 (root) from the toolbar, the folder's own id
+  // from a folder row's "New subfolder" button
   const openAddFolderModal = useCallback((parentId: number = 0) => {
     setNewFolder({
       id: 0,
@@ -266,23 +278,68 @@ const Popup = () => {
     setSearchQuery(e.target.value);
   };
 
+  // Launcher-style keys: the search box has focus when the popup opens, Enter opens the top
+  // result (Ctrl/Cmd+Enter in a new tab), and Down moves into the list.
+  const onSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    const list = listRef.current;
+    if (!list) {
+      return;
+    }
+    if (event.key === 'ArrowDown') {
+      if (focusFirstItem(list)) {
+        event.preventDefault();
+      }
+    } else if (event.key === 'Enter' && isSearching) {
+      const url = firstResultUrl(list);
+      if (url) {
+        event.preventDefault();
+        openLinkUrl(url, event.ctrlKey || event.metaKey || openLinksInNewTab);
+      }
+    }
+  };
 
-  const filteredLinks = Object.values(linksByFolder).flat().filter(
-    (link) =>
-      link.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      link.url.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (link.description &&
-        link.description.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (link.tags &&
-        link.tags.some((tag) =>
-          tag.name.toLowerCase().includes(searchQuery.toLowerCase()),
-        )),
-  );
+  // Up/Down through every visible row of whichever view is showing; Up from the first row goes
+  // back to the search box.
+  const onListKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+      return;
+    }
+    const list = event.currentTarget;
+    const result = moveFocus(list, event.key === 'ArrowDown' ? 1 : -1);
+    if (result === 'before-first') {
+      searchInputRef.current?.focus();
+    } else if (result === 'none' && event.key === 'ArrowDown' && (event.target as HTMLElement).tagName === 'INPUT') {
+      // e.g. the tag view's own filter box, which sits above its cards
+      focusFirstItem(list);
+    } else if (result === 'none') {
+      return;
+    }
+    event.preventDefault();
+  };
+
 
   const allCachedLinks = useMemo(
     () => Object.values(linksByFolder).flat(),
     [linksByFolder],
   );
+
+  // Full path ("Development/Frontend") of every folder the folder list knows.
+  const folderPaths = useMemo(
+    () => new Map(folders.map((folder) => [folder.id, getFullPathName(folders, folder)])),
+    [folders],
+  );
+  const folderLabel = useCallback(
+    (link: Link) => folderPaths.get(link.folder.id) ?? link.folder.name,
+    [folderPaths],
+  );
+
+  const isSearching = searchQuery.trim() !== '';
+  const filteredLinks = useMemo(() => {
+    const query = parseSearchQuery(searchQuery);
+    return hasCriteria(query)
+      ? allCachedLinks.filter((link) => matchesQuery(link, folderLabel(link), query))
+      : [];
+  }, [allCachedLinks, folderLabel, searchQuery]);
 
   const browseTags = useMemo(() => {
     if (allTags.length > 0) {
@@ -308,6 +365,17 @@ const Popup = () => {
       (link) => link.tags && link.tags.some((tag) => tag.id === selectedTagId),
     );
   }, [allCachedLinks, selectedTagId]);
+
+  // The page in the current tab, if it is already in the library. Drives the "Saved in …" line
+  // under the toolbar, so adding it again isn't the only obvious action.
+  const [currentTabUrl, setCurrentTabUrl] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    getCurrentTabInfo().then((tab) => setCurrentTabUrl(tab.url)).catch(() => undefined);
+  }, []);
+  const currentTabSavedLink = useMemo(
+    () => findSavedLink(allCachedLinks, currentTabUrl),
+    [allCachedLinks, currentTabUrl],
+  );
 
   const ensureTagsLoaded = useCallback(() => {
     getBrowser().runtime.sendMessage({ action: 'fetchTags' }).then((tags: ApiReturnType<Tag[]>) => {
@@ -380,6 +448,10 @@ const Popup = () => {
 
   const saveNewLink = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!newLink.collectionId) {
+      alert('Choose a folder for this link.');
+      return;
+    }
     getBrowser().runtime.sendMessage({action: 'saveLink', link: newLink}).then((result: ApiReturnType<any>) => {
       if (result.success) {
           closeAddLinkModal();
@@ -502,6 +574,14 @@ const Popup = () => {
         alert(failureMessage(response, 'Error updating folder. Please try again.'));
       }
     });
+  };
+
+  // Re-checked as the URL field is edited, so pasting a saved URL warns too, not just the tab's.
+  const addLinkDuplicate = showAddLinkModal ? findSavedLink(allCachedLinks, newLink.url) : undefined;
+
+  const editExistingInsteadOfAdding = (link: Link) => {
+    closeAddLinkModal();
+    openEditLinkModal(linkToNewLink(link));
   };
 
   const openSaveSessionModal = useCallback(() => {
@@ -637,22 +717,16 @@ const Popup = () => {
     }
   };
 
+  if (hasValidConfiguration === undefined) {
+    return <div className="h-full bg-base-200" />;
+  }
+
   if (hasValidConfiguration && hasAccess === false) {
     return (
-      <div className="w-96 p-6 text-center bg-base-200 text-base-content">
-        <div className="text-base font-medium">Allow access to your Linkwarden</div>
-        <p className="mt-2 text-sm text-muted">
-          The extension needs permission to reach {hostOriginPattern(configuredHost) ?? 'your instance'}.
-          It is never used for any other site.
-        </p>
-        <button
-          type="button"
-          onClick={grantHostAccess}
-          className="mt-4 px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-primary-content text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary"
-        >
-          Grant access
-        </button>
-      </div>
+      <SetupScreen title="Allow access to your Linkwarden" actionLabel="Grant access" onAction={grantHostAccess}>
+        The extension needs permission to reach {hostOriginPattern(configuredHost) ?? 'your instance'}.
+        It is never used for any other site.
+      </SetupScreen>
     );
   }
 
@@ -662,10 +736,15 @@ const Popup = () => {
         <div className="flex items-center shrink-0">
           <div className="relative flex-grow">
             <input
+              ref={searchInputRef}
               type="text"
               placeholder="Search links..."
+              aria-label="Search links"
+              title={'Narrow a search with tag:, in: (folder) and site:\ne.g. borrow tag:rust in:Development site:rust-lang.org'}
+              autoFocus
               value={searchQuery}
               onChange={handleSearch}
+              onKeyDown={onSearchKeyDown}
               className="w-full pl-10 pr-4 py-2 rounded-md border text-sm bg-surface border-border text-base-content focus:outline-none focus:ring-2 focus:ring-primary"
             />
             <Search
@@ -716,6 +795,21 @@ const Popup = () => {
             <img src='/assets/icon-48.png' width='32' height='32' alt='Open Linkwarden' />
           </button>
         </div>
+        {currentTabSavedLink && (
+          <div className="mt-2 flex items-center gap-1.5 px-2 py-1.5 rounded-md bg-surface text-xs shrink-0 min-w-0">
+            <CircleCheck size={16} className="text-success shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              This page is saved in <span className="font-medium">{folderLabel(currentTabSavedLink)}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => openEditLinkModal(linkToNewLink(currentTabSavedLink))}
+              className="ml-auto shrink-0 px-2 py-0.5 rounded text-primary hover:bg-surface-hover font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              Edit
+            </button>
+          </div>
+        )}
         <div className="mt-2 flex rounded-md border border-border overflow-hidden text-sm shrink-0">
           <button
             type="button"
@@ -745,10 +839,11 @@ const Popup = () => {
         <div className="flex justify-center mb-4 h-[4px] shrink-0">
           <BarLoader width={"350px"} loading={isLoading} color={'var(--lw-loader)'} />
         </div>
-        <div className="flex-1 min-h-0 overflow-y-auto">
-          {searchQuery ? (
+        <div className="flex-1 min-h-0 overflow-y-auto" ref={listRef} onKeyDown={onListKeyDown}>
+          {isSearching ? (
             <SearchResults
               links={filteredLinks}
+              query={searchQuery.trim()}
               loadLinksForFolder={loadLinksForFolder}
               sortLinks={linkSort}
               showEditLinkModal={openEditLinkModal}
@@ -792,6 +887,7 @@ const Popup = () => {
         </div>
         {showAddLinkModal && (
           <AddLinkModal
+            heading="Add link"
             newLink={newLink}
             allTags={allTags}
             allFolders={folders}
@@ -801,10 +897,14 @@ const Popup = () => {
             closeAddLinkModal={closeAddLinkModal}
             onCreateFolder={handleCreateFolderFromLinkModal}
             isCreatingFolder={isCreatingFolder}
+            existingLink={addLinkDuplicate}
+            existingLinkFolder={addLinkDuplicate ? folderLabel(addLinkDuplicate) : undefined}
+            onEditExisting={editExistingInsteadOfAdding}
           />
         )}
         {showEditLinkModal && (
           <AddLinkModal
+            heading="Edit link"
             newLink={newLink}
             allTags={allTags}
             allFolders={folders}
@@ -818,6 +918,7 @@ const Popup = () => {
         )}
         {showAddFolderModal && (
           <AddFolderModal
+            heading="New folder"
             newFolder={newFolder}
             allFolders={folders}
             handleNewFolderChange={handleNewFolderChange}
@@ -834,6 +935,7 @@ const Popup = () => {
         )}
         {showEditFolderModal && (
           <AddFolderModal
+            heading="Edit folder"
             newFolder={newFolder}
             allFolders={folders}
             handleNewFolderChange={handleNewFolderChange}
@@ -856,17 +958,10 @@ const Popup = () => {
   }
   else {
     return (
-    <div style={{textAlign:"center"}} className="w-96 p-4 bg-base-200 text-base-content">
-      <div style={{fontSize:"16px"}}>Please configure the extension first!</div>
-      <br></br>
-      <button
-        type="button"
-        onClick={openOptions}
-        className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-primary-content text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary"
-      >
-        Open Options
-      </button>
-    </div>
+      <SetupScreen title="Connect your Linkwarden" actionLabel="Open Options" onAction={openOptions}>
+        Browse, search and save to your Linkwarden library from the toolbar. To start, enter your
+        instance's address and an API token in Options.
+      </SetupScreen>
     );
   }
 };

@@ -48,24 +48,46 @@ interface FetchFolderResponse {
   response: FetchFolderInfo;
 }
 
+interface FetchLinkInfo {
+  id: number;
+  name: string;
+  url: string;
+  description?: string;
+  importDate?: string;
+  createdAt: string;
+  tags: {
+    id: number;
+    name: string;
+  }[];
+  collection: FetchFolderInfo;
+}
+
 interface FetchLinksResponse {
   data:{
     nextCursor: number;
-    links: {
-      id: number;
-      name: string;
-      url: string;
-      description?: string;
-      importDate?: string;
-      createdAt: string;
-      tags: {
-        id: number;
-        name: string;
-      }[];
-      collection: FetchFolderInfo;
-    }[];
+    links: FetchLinkInfo[];
   };
   response?: string;
+}
+
+function toLink(value: FetchLinkInfo): Link {
+  return {
+    id: value.id,
+    name: value.name,
+    url: value.url,
+    description: value.description || '',
+    createdAt: value.importDate || value.createdAt, // the importDate is set if an entry is imported into LinkWarden, it is the date when the link was saved the first time
+    tags: value.tags.map((tag) => ({id: tag.id, name: tag.name})),
+    folder: ({
+      id: value.collection.id,
+      name: value.collection.name,
+      ownerId: value.collection.ownerId,
+      createdAt: value.collection.createdAt,
+      icon: value.collection.icon,
+      iconWeight: value.collection.iconWeight,
+      color: normalizeColor(value.collection.color)
+    })
+  };
 }
 
 
@@ -184,23 +206,7 @@ export class LinkwardenService implements BookmarkManagerService {
       if(response.status !== 200) {
         throw 'Could not fetch links: ' + data.response;
       }
-      const result: Link[] = data.data.links.map((value) => ({
-        id: value.id,
-        name: value.name,
-        url: value.url,
-        description: value.description || '',
-        createdAt: value.importDate || value.createdAt, // the importDate is set if an entry is imported into LinkWarden, it is the date when the link was saved the first time
-        tags: value.tags.map((tag) => ({id: tag.id, name: tag.name})),
-        folder: ({
-          id: value.collection.id,
-          name: value.collection.name,
-          ownerId: value.collection.ownerId,
-          createdAt: value.collection.createdAt,
-          icon: value.collection.icon,
-          iconWeight: value.collection.iconWeight,
-          color: normalizeColor(value.collection.color)
-        })
-      }));
+      const result: Link[] = data.data.links.map(toLink);
 
       return {success: true, data: result, additionalData: data.data.nextCursor};
     } catch (error) {
@@ -234,6 +240,25 @@ export class LinkwardenService implements BookmarkManagerService {
     }
 
     return {success: true, data: allLinks, additionalData: collectionId};
+  }
+
+  async fetchLink(linkId: number): Promise<ApiReturnType<Link>> {
+    try {
+      const response = await fetch(`${this.host}/api/v1/links/${linkId}`, {
+        headers: {
+          Authorization: `Bearer ${this.token}`,
+        },
+        credentials: "omit",
+      });
+      const data = await response.json();
+      if(response.status !== 200) {
+        throw 'Could not fetch link: ' + data.response;
+      }
+      return { success: true, data: toLink(data.response) };
+    } catch (error) {
+      console.error('Error fetching link: ', error);
+      return { success: false, data: errorToMessage(error) };
+    }
   }
 
   async _fetchTagsWithCursor(cursor: number): Promise<ApiReturnType<Tag[]>> {

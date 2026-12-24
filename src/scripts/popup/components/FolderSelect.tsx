@@ -54,7 +54,10 @@ export const FolderSelect = ({
   const options: FolderOption[] = includeRootOption
     ? [{ value: 0, label: rootLabel }, ...folderOptions]
     : folderOptions;
-  const selected = options.find((option) => option.value === value) ?? options[0];
+  // No match means nothing is selected: show the placeholder rather than options[0], which would
+  // display a folder the form isn't actually going to submit. The root entry is a real choice
+  // (value 0), so it still matches when includeRootOption is on.
+  const selected = options.find((option) => option.value === value) ?? null;
 
   const commonProps = {
     inputId: id,
@@ -70,7 +73,7 @@ export const FolderSelect = ({
 
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-medium mb-1">
+      <label htmlFor={id} className="block text-xs font-medium mb-1">
         {label}
       </label>
       {allowCreate && onCreateFolder ? (
